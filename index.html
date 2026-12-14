@@ -74,7 +74,11 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 /* ---------------- browser ---------------- */
 #app{position:fixed;inset:0;display:flex;flex-direction:column;user-select:none}
-#chrome{flex:none;margin:8px 8px 6px;border-radius:var(--r-lg)}
+#chrome{flex:none;margin:8px 8px 6px;border-radius:var(--r-lg);zoom:var(--cz,1);position:relative;z-index:4}
+#grip{position:absolute;left:50%;bottom:-8px;z-index:3;width:72px;height:16px;margin-left:-36px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
+#grip::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--line-3);transition:background .12s,width .12s}
+#grip:hover::before,#grip.on::before{background:var(--accent);width:54px}
+body.resizing{cursor:ns-resize}body.resizing #stage,body.resizing #engine{pointer-events:none}
 #tabbar{display:flex;align-items:center;gap:4px;height:42px;padding:6px 6px 0 6px}
 #tabs{display:flex;align-items:center;gap:2px;flex:1 1 auto;min-width:0;height:100%;overflow:hidden}
 .tab{position:relative;display:flex;align-items:center;gap:8px;height:34px;flex:1 1 210px;max-width:220px;min-width:40px;padding:0 5px 0 10px;border-radius:10px;color:var(--text-2);container-type:inline-size;transition:background .12s,color .12s;outline:0}
@@ -251,6 +255,10 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   .brand b{font-size:28px}
   #ntp{padding-top:clamp(32px,10vh,90px)}
 }
+#app{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.tab{touch-action:none}
+@media (hover:none){.tab .x{opacity:1}.tile .more{opacity:.75}.prow .ib{opacity:1}#grip::before{width:54px}}
+@media (pointer:coarse){#url,.bigsearch input,.field input,.psearch input,.sheet .field input{font-size:16px}.ib{width:36px;height:36px}#grip{height:24px;bottom:-12px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -293,6 +301,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
       <button class="ib" id="menubtn" aria-label="Menu" title="Menu"></button>
     </div>
     <nav id="bmbar" aria-label="Bookmarks"></nav>
+    <div id="grip" role="separator" aria-orientation="horizontal" aria-label="Resize the top bar" title="Drag to make the top bar bigger or smaller. Double-click to reset."></div>
   </header>
   <section id="stage" class="ntp">
     <div id="progress"></div>
@@ -347,7 +356,7 @@ const DEFAULT_SHORTCUTS = [
   { title: "Twitch", url: "https://www.twitch.tv/" },
   { title: "Spotify", url: "https://open.spotify.com/" },
 ];
-const DEFAULTS = { engine: "ddg", suggest: true, wall: "midnight", glass: true, bar: true, restore: true, transport: "libcurl" };
+const DEFAULTS = { engine: "ddg", suggest: true, wall: "midnight", glass: true, bar: true, restore: true, transport: "libcurl", zoom: 1 };
 
 // ============================================================ helpers
 const $ = (s, r = document) => r.querySelector(s);
@@ -357,6 +366,7 @@ const store = {
   set(k, v) { try { localStorage.setItem("orbit." + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem("orbit." + k); } catch {} },
 };
+const clampZoom = (z) => Math.min(1.6, Math.max(0.65, Number(z) || 1));
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const originOf = (u) => { try { return new URL(u).origin; } catch { return ""; } };
@@ -451,6 +461,7 @@ $("#peek").innerHTML = icon("eye");
 function applyLook() {
   document.documentElement.dataset.wall = WALLS[settings.wall] ? settings.wall : "midnight";
   document.documentElement.classList.toggle("noglass", !settings.glass);
+  document.documentElement.style.setProperty("--cz", clampZoom(settings.zoom).toFixed(3));
   $("#bmbar").hidden = !settings.bar;
   $("#nq").placeholder = `Search ${ENGINES[settings.engine]?.name || "the web"} or type an address`;
 }
@@ -922,6 +933,32 @@ $("#reload").addEventListener("click", () => tabAction(activeTab()?.loading ? "s
 $("#star").addEventListener("click", () => toggleBookmark());
 $("#menubtn").addEventListener("click", (e) => openMainMenu(e.currentTarget));
 $("#tabcount").addEventListener("click", () => openSwitcher());
+// drag the grip under the top bar to make it bigger or smaller (mouse, touch, pen)
+const grip = $("#grip");
+let gripDrag = null;
+grip.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  grip.setPointerCapture(e.pointerId);
+  gripDrag = { y: e.clientY, h: $("#chrome").getBoundingClientRect().height, z: clampZoom(settings.zoom) };
+  grip.classList.add("on");
+  document.body.classList.add("resizing");
+  closeSuggest(); closeMenu();
+});
+grip.addEventListener("pointermove", (e) => {
+  if (!gripDrag) return;
+  settings.zoom = clampZoom(gripDrag.z * (gripDrag.h + e.clientY - gripDrag.y) / gripDrag.h);
+  document.documentElement.style.setProperty("--cz", settings.zoom.toFixed(3));
+});
+const gripEnd = () => {
+  if (!gripDrag) return;
+  gripDrag = null;
+  grip.classList.remove("on");
+  document.body.classList.remove("resizing");
+  saveSettings(); render();
+};
+grip.addEventListener("pointerup", gripEnd);
+grip.addEventListener("pointercancel", gripEnd);
+grip.addEventListener("dblclick", () => { settings.zoom = 1; applyLook(); saveSettings(); render(); });
 $("#tabbar").addEventListener("dblclick", (e) => { if (e.target.id === "tabbar" || e.target.id === "tabs") newTab(); });
 
 function wireTab(el) {
