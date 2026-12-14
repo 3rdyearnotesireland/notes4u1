@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#16171a">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>VPS Browser</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316171a'/%3E%3Crect x='6.5' y='8' width='19' height='16' rx='3' fill='none' stroke='%23ececee' stroke-width='2'/%3E%3Cpath d='M6.5 13h19' stroke='%23ececee' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0e0f11;--bar:#16171a;--bar2:#1f2024;--raise:#2a2b30;--line:#2b2d32;--line2:#3a3c42;--field:#0f1013;--fg:#ececee;--mut:#a0a4ac;--dim:#70747c;--acc:#4d8dff;--bad:#ff7a7a;--ok:#3fb950;--warn:#e3b341;--r:10px;--f:system-ui,-apple-system,"Segoe UI Variable Text","Segoe UI",Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:14px/1.45 var(--f);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input:focus-visible,textarea:focus-visible{outline:0}
+[hidden]{display:none!important}
+#app.pre #top,#app.pre #keys{display:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#top{flex:none;background:var(--bar);border-bottom:1px solid #08090a;user-select:none;-webkit-user-select:none}
+#tabstrip{display:flex;align-items:flex-end;height:40px;padding:6px 8px 0;gap:4px}
+#tabs{display:flex;gap:2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:0 1 auto;min-width:0;height:100%}
+#tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;display:flex;align-items:center;gap:8px;height:34px;min-width:64px;max-width:220px;width:220px;flex:0 1 220px;padding:0 6px 0 12px;border-radius:10px 10px 0 0;color:var(--mut);cursor:default;font-size:12.5px;transition:background-color .12s,color .12s}
+.tab:hover{background:#1b1c20;color:#d0d3d8}
+.tab.active{background:var(--bar2);color:var(--fg)}
+.tab:not(.active)+.tab:not(.active)::before{content:"";position:absolute;left:-2px;top:10px;bottom:10px;width:1px;background:var(--line)}
+.tab:hover::before,.tab:hover+.tab::before{opacity:0}
+.tab .ic{flex:none;width:16px;height:16px;display:flex;align-items:center;justify-content:center}
+.tab .ic img{width:16px;height:16px;border-radius:3px}
+.tab .ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .x{flex:none;width:22px;height:22px;border:0;border-radius:6px;background:none;color:var(--dim);display:flex;align-items:center;justify-content:center;padding:0}
+.tab .x:hover{background:var(--raise);color:var(--fg)}
+.tab.crashed .ttl{color:var(--bad)}
+.globe{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--dim)}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid #34363c;border-top-color:var(--fg);animation:sp .8s linear infinite}
+.spin.big{width:28px;height:28px;border-width:2.5px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ibtn{flex:none;width:34px;height:32px;border:0;border-radius:8px;background:none;color:#d4d7dc;display:inline-flex;align-items:center;justify-content:center;padding:0;position:relative;transition:background-color .12s,color .12s}
+.ibtn:hover:not(:disabled){background:var(--raise);color:var(--fg)}
+.ibtn:active:not(:disabled){background:#33353b}
+.ibtn:disabled{opacity:.3;cursor:default}
+.ibtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#newtab{margin-bottom:3px;width:30px;height:28px}
+#toolbar{display:flex;align-items:center;gap:2px;height:46px;padding:0 8px;background:var(--bar2)}
+#urlwrap{flex:1;min-width:60px;display:flex;align-items:center;height:34px;margin:0 6px;padding:0 12px;background:var(--field);border:1px solid var(--line);border-radius:10px;transition:border-color .12s,box-shadow .12s}
+#urlwrap:hover{border-color:var(--line2)}
+#urlwrap:focus-within{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+#lock{flex:none;display:flex;margin-right:8px;color:var(--mut)}
+#lock svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2}
+#url{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--fg);font-size:14px;padding:0}
+#url::placeholder{color:var(--dim)}
+#conn{flex:none;width:8px;height:8px;border-radius:50%;background:#55585f;margin:0 8px}
+#conn.ok{background:var(--ok)}#conn.warn{background:var(--warn)}#conn.bad{background:var(--bad)}
+.badge{position:absolute;top:2px;right:2px;min-width:15px;height:15px;padding:0 4px;border-radius:8px;background:var(--acc);color:#fff;font-size:10px;font-weight:600;line-height:15px;text-align:center}
+#prog{height:2px;background:transparent;overflow:hidden;position:relative}
+#prog.on::after{content:"";position:absolute;top:0;left:-40%;width:40%;height:100%;background:var(--acc);animation:pr 1.1s ease-in-out infinite}
+@keyframes pr{to{left:100%}}
+#keys{display:flex;gap:6px;padding:6px 8px;background:var(--bar2);overflow-x:auto;flex:none;border-top:1px solid var(--line)}
+#keys button{flex:none;min-width:42px;height:34px;border:1px solid var(--line2);border-radius:8px;background:var(--bar);padding:0 10px;font-size:13px}
+#keys button.on{background:var(--fg);border-color:var(--fg);color:#111214}
+#view{position:relative;flex:1;min-height:0;overflow:hidden;background:#fff}
+#screen{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:0 0;touch-action:none;outline:none;opacity:0;background:var(--bg)}
+#screen.on{opacity:1}
+#kb{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;padding:0;border:0;margin:0;resize:none;overflow:hidden;color:transparent;background:transparent;caret-color:transparent;font-size:16px;pointer-events:none;white-space:pre;z-index:-1}
+#kbhint{position:absolute;z-index:5;transform:translate(-50%,8px);padding:9px 14px;border-radius:999px;border:0;background:var(--fg);color:#111214;box-shadow:0 6px 20px rgba(0,0,0,.35);font-weight:600}
+#ov{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(14,15,17,.96);overflow:auto}
+.card{width:100%;max-width:380px;margin:auto;background:var(--bar);border:1px solid var(--line);border-radius:16px;padding:28px 28px 24px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.brand{display:flex;justify-content:center;margin-bottom:16px}
+.logo{width:52px;height:52px;border-radius:14px;background:var(--bar2);border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;color:var(--fg)}
+.logo svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.card h1{margin:0;font-size:20px;line-height:1.25;font-weight:650;letter-spacing:-.01em;text-align:center}
+.card .sub{margin:6px 0 6px;color:var(--mut);font-size:13.5px;text-align:center}
+.card label{display:block;margin:18px 0 7px;font-size:12.5px;font-weight:550;color:#bfc3ca}
+.card input[type=text],.card input[type=password],.card input[type=url]{display:block;width:100%;height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:var(--r);background:var(--field);color:var(--fg);outline:0;font-size:16px;transition:border-color .12s,box-shadow .12s}
+.card input::placeholder{color:var(--dim)}
+.card input:hover{border-color:#4a4d54}
+.card input:focus{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.pw{position:relative}
+.card .pw input{padding-right:48px}
+.eye{position:absolute;top:4px;right:4px;width:36px;height:36px;border:0;border-radius:8px;background:none;color:var(--mut);display:flex;align-items:center;justify-content:center;padding:0}
+.eye:hover{color:var(--fg);background:var(--bar2)}
+.eye svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card .chk{display:flex;align-items:center;gap:9px;margin:14px 0 0;font-size:13.5px;font-weight:400;color:var(--fg);cursor:pointer}
+.chk input{width:16px;height:16px;margin:0;accent-color:var(--acc)}
+.btn{height:36px;padding:0 16px;border:1px solid var(--line2);border-radius:var(--r);background:var(--bar2);color:var(--fg);font-weight:500;transition:background-color .12s,border-color .12s}
+.btn:hover:not(:disabled){background:var(--raise);border-color:#4a4d54}
+.btn.primary{background:var(--fg);border-color:var(--fg);color:#111214;font-weight:600}
+.btn.primary:hover:not(:disabled){background:#fff;border-color:#fff}
+.btn.primary:active:not(:disabled){background:#d8d9dc}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.wide{display:flex;align-items:center;justify-content:center;width:100%;margin-top:20px;height:44px;font-size:15px}
+.msg{margin-top:14px;font-size:13.5px;line-height:1.4;color:var(--bad);text-align:center;white-space:pre-wrap}
+.msg:empty{display:none}
+.hint{margin:14px 0 0;font-size:12px;line-height:1.45;color:var(--dim)}
+.linkbtn{display:block;margin:16px auto 0;padding:4px 6px;border:0;background:none;color:var(--mut);font-size:12.5px;border-radius:6px}
+.linkbtn:hover{color:var(--fg);text-decoration:underline;text-underline-offset:3px}
+.center{text-align:center}
+.center .spin{margin:6px auto 16px}
+#sMsg{font-size:15px;font-weight:600}
+#sMsg.err{color:var(--bad)}
+#sDetail{margin-top:8px;font-size:13px;color:var(--mut);white-space:pre-wrap}
+#sDetail:empty{display:none}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.row:empty{display:none}
+.shake{animation:shake .38s cubic-bezier(.36,.07,.19,.97)}
+@keyframes shake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}
+#menu{position:absolute;z-index:30;right:8px;top:6px;width:296px;max-width:calc(100vw - 16px);max-height:calc(100% - 12px);overflow:auto;background:var(--bar);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 18px 48px rgba(0,0,0,.5)}
+.mi,.mr{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:36px;padding:6px 10px;border:0;border-radius:8px;background:none;color:var(--fg);text-align:left;font-size:13.5px}
+button.mi:hover,label.mr:hover{background:var(--bar2)}
+.mr select,.mr input[type=range]{max-width:140px}
+.mr select{background:var(--field);border:1px solid var(--line2);border-radius:7px;padding:4px 8px;color:var(--fg)}
+.mr input{accent-color:var(--acc)}
+#menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+.mfoot{padding:6px 10px 4px;font-size:11.5px;color:var(--dim);word-break:break-all}
+#modal{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}
+#mcard{width:100%;max-width:440px;max-height:100%;display:flex;flex-direction:column;background:var(--bar);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.mtitle{font-weight:600;font-size:15px;margin-bottom:10px;word-break:break-word}
+.mtext{white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;margin-bottom:6px}
+.mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.minput,.marea{width:100%;margin-top:6px;padding:9px 11px;border:1px solid var(--line2);border-radius:var(--r);background:var(--field);color:var(--fg);outline:0}
+.minput:focus,.marea:focus{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.marea{min-height:120px;resize:vertical}
+.opts{overflow:auto;min-height:60px;max-height:55vh;margin-top:8px;border:1px solid var(--line2);border-radius:var(--r);background:var(--field)}
+.opt{display:block;width:100%;text-align:left;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--fg)}
+.opt:last-child{border-bottom:0}
+.opt:hover:not(:disabled){background:var(--bar2)}
+.opt.sel{background:#1c2b4a}
+.opt:disabled{color:var(--dim);cursor:default}
+.ogrp{padding:6px 12px 4px;font-size:11.5px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+#toasts{position:absolute;z-index:50;left:50%;bottom:18px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 24px);pointer-events:none}
+.toast{display:flex;align-items:center;gap:12px;max-width:100%;padding:10px 14px;border-radius:10px;background:#232428;border:1px solid #34363c;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:13px;pointer-events:auto;animation:ti .18s ease-out}
+.toast span{word-break:break-word}
+.toast button,.toast a{flex:none;border:0;background:none;color:#8db4ff;font-weight:600;padding:2px 4px;text-decoration:none;cursor:pointer}
+@keyframes ti{from{opacity:0;transform:translateY(6px)}}
+#dl{position:absolute;z-index:30;right:48px;top:6px;width:330px;max-width:calc(100vw - 16px);max-height:60%;overflow:auto;background:var(--bar);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 18px 48px rgba(0,0,0,.5)}
+.dli{display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px}
+.dli:hover{background:var(--bar2)}
+.dli .nm{flex:1;min-width:0}
+.dli .nm div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dli .st{font-size:11.5px;color:var(--mut)}
+.dli a,.dli button{flex:none;border:0;background:none;color:#8db4ff;font-weight:600;text-decoration:none;cursor:pointer;padding:2px 4px}
+.dlh{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 6px;color:var(--mut);font-size:12px}
+#stats{position:absolute;z-index:15;right:8px;bottom:8px;padding:4px 8px;border-radius:6px;background:rgba(0,0,0,.65);color:#cfd3da;font:11px/1.3 ui-monospace,Menlo,Consolas,monospace;pointer-events:none;white-space:pre}
+@media (max-width:560px){#home,#hardreload{display:none}.tab{width:150px;flex-basis:150px}#toolbar{padding:0 4px}.ibtn{width:32px}.card{padding:24px 20px 20px}}
+@media (prefers-reduced-motion:reduce){.shake,#prog.on::after,.toast{animation:none}}
+</style>
+</head>
+<body>
+<div id="app" class="pre">
+  <div id="top">
+    <div id="tabstrip">
+      <div id="tabs" role="tablist"></div>
+      <button class="ibtn" id="newtab" title="New tab" aria-label="New tab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div id="toolbar">
+      <button class="ibtn" id="back" title="Back (Alt+Left)" aria-label="Back" disabled><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <button class="ibtn" id="fwd" title="Forward (Alt+Right)" aria-label="Forward" disabled><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <button class="ibtn" id="reload" title="Reload (F5)" aria-label="Reload"><svg viewBox="0 0 24 24" id="reloadIc"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+      <button class="ibtn" id="home" title="Home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+      <div id="urlwrap"><span id="lock" hidden><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><input id="url" type="text" inputmode="url" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search or type an address" aria-label="Address"></div>
+      <button class="ibtn" id="kbbtn" title="Keyboard" aria-label="Show keyboard" hidden><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7 14h10"/></svg></button>
+      <button class="ibtn" id="dlbtn" title="Downloads" aria-label="Downloads" hidden><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="badge" id="dlbadge" hidden></span></button>
+      <span id="conn" title="Not connected"></span>
+      <button class="ibtn" id="menubtn" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></svg></button>
+    </div>
+    <div id="prog"></div>
+  </div>
+  <div id="keys" hidden>
+    <button data-k="Escape">Esc</button><button data-k="Tab">Tab</button><button data-k="ctrl" id="kCtrl">Ctrl</button>
+    <button data-k="ArrowLeft">&#8592;</button><button data-k="ArrowUp">&#8593;</button><button data-k="ArrowDown">&#8595;</button><button data-k="ArrowRight">&#8594;</button>
+    <button data-k="Home">Home</button><button data-k="End">End</button><button data-k="paste">Paste</button><button data-k="hide">&#8964;</button>
+  </div>
+  <div id="view">
+    <canvas id="screen" tabindex="-1"></canvas>
+    <textarea id="kb" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter" aria-label="Keyboard input for the remote page" tabindex="-1"></textarea>
+    <button id="kbhint" hidden>Type here</button>
+    <div id="stats" hidden></div>
+    <div id="ov">
+      <div class="card" id="cForm" hidden>
+        <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9.5h17M6.5 7.25h.01M8.75 7.25h.01"/></svg></span></div>
+        <h1>VPS Browser</h1>
+        <p class="sub" id="fSub">Enter your password to open your browser.</p>
+        <div id="fServerWrap"><label for="fServer">Server address</label><input id="fServer" type="url" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="https://1-2-3-4.sslip.io"></div>
+        <label for="fKey">Password</label>
+        <div class="pw" id="fPw"><input id="fKey" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="button" class="eye" id="fEye" title="Show password" aria-label="Show password"><svg viewBox="0 0 24 24" id="fEyeIc"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+        <label class="chk"><input type="checkbox" id="fRemember"> Remember on this device</label>
+        <p class="hint" id="fRemHint" hidden>Other pages on this website can read a remembered password. Opening your server&#x2019;s own address keeps it private.</p>
+        <button class="btn primary wide" id="fConnect">Connect</button>
+        <div class="msg" id="fMsg" role="alert"></div>
+        <p class="hint" id="fHint">The installer on your VPS prints the server address and the password. Run <b>sudo vps-browser info</b> there to see them again.</p>
+        <button type="button" class="linkbtn" id="fOther" hidden>Use a different server</button>
+      </div>
+      <div class="card center" id="cStatus" hidden>
+        <div class="spin big" id="sSpin"></div>
+        <div id="sMsg"></div>
+        <div id="sDetail"></div>
+        <div class="row" id="sBtns"></div>
+      </div>
+    </div>
+    <div id="menu" hidden>
+      <div class="mr"><span>Image quality</span><select id="mQuality"><option value="auto">Auto</option><option value="low">Low (fastest)</option><option value="medium">Medium</option><option value="high">High</option><option value="best">Best</option></select></div>
+      <label class="mr"><span>Sharp text (HiDPI)</span><input type="checkbox" id="mHidpi"></label>
+      <label class="mr"><span>Sound</span><input type="checkbox" id="mSound"></label>
+      <div class="mr"><span>Volume</span><input type="range" id="mVol" min="0" max="1" step="0.05"></div>
+      <div class="mr"><span>Search with</span><select id="mEngine"></select></div>
+      <hr>
+      <button class="mi" id="mPaste">Paste text into the page&#x2026;</button>
+      <button class="mi" id="mCopySel">Copy the selected text</button>
+      <button class="mi" id="mCopyUrl">Copy the page address</button>
+      <button class="mi" id="mNewTab">New tab</button>
+      <button class="mi" id="hardreload">Reload, ignoring the cache</button>
+      <hr>
+      <button class="mi" id="mFull">Full screen</button>
+      <button class="mi" id="mPop">Open in a new window</button>
+      <label class="mr"><span>Show connection stats</span><input type="checkbox" id="mStats"></label>
+      <hr>
+      <button class="mi" id="mLink" hidden>Copy a one-click link for your other devices</button>
+      <button class="mi" id="mServer">Change server or password&#x2026;</button>
+      <div class="mfoot" id="mInfo"></div>
+    </div>
+    <div id="dl" hidden></div>
+    <div id="modal" hidden><div id="mcard" role="dialog" aria-modal="true"></div></div>
+    <div id="toasts" aria-live="polite"></div>
+  </div>
+</div>
+<script>
+var VB_SERVER = "https://162-19-26-30.sslip.io";
+var VB_KEY = "";
+(function () {
+'use strict';
+// The page's own source, captured before anything changes the DOM. "Open in a
+// new window" re-creates the page from it.
+var SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+var VERSION = '1.1.0';
+var PROTOCOL = 1;
+
+var $ = function (id) { return document.getElementById(id); };
+function h(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+function noop() {}
+var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+var UA = navigator.userAgent || '';
+var isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || '') || /Mac OS X/.test(UA);
+var coarse = false;
+try { coarse = matchMedia('(pointer: coarse)').matches; } catch (e) { /* old browser */ }
+var isTouch = coarse || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
+
+// ---------------------------------------------------------------- storage
+var store = {
+  get: function (k) { try { return localStorage.getItem('vbrowser.' + k); } catch (e) { return null; } },
+  set: function (k, v) {
+    try {
+      if (v == null) localStorage.removeItem('vbrowser.' + k);
+      else localStorage.setItem('vbrowser.' + k, String(v));
+    } catch (e) { /* storage blocked (sandboxed frame) */ }
+  },
+};
+var ENGINES = {
+  ddg: ['DuckDuckGo', 'https://duckduckgo.com/?q='],
+  google: ['Google', 'https://www.google.com/search?q='],
+  bing: ['Bing', 'https://www.bing.com/search?q='],
+  brave: ['Brave Search', 'https://search.brave.com/search?q='],
+  startpage: ['Startpage', 'https://www.startpage.com/do/search?q='],
+};
+var settings = {
+  quality: store.get('quality') || 'auto',
+  hidpi: store.get('hidpi') !== '0',
+  sound: store.get('sound') !== '0',
+  volume: (function () { var v = parseFloat(store.get('volume')); return isFinite(v) ? clamp(v, 0, 1) : 0.8; })(),
+  engine: ENGINES[store.get('engine')] ? store.get('engine') : 'ddg',
+  stats: store.get('stats') === '1',
+};
+if (['auto', 'low', 'medium', 'high', 'best'].indexOf(settings.quality) < 0) settings.quality = 'auto';
+function saveSetting(k, v) { settings[k] = v; store.set(k, typeof v === 'boolean' ? (v ? '1' : '0') : v); }
+
+// ---------------------------------------------------------------- server + key
+var served = document.documentElement.getAttribute('data-vb-served') === '1';
+// A page on <you>.github.io shares its storage only with your own other GitHub
+// Pages, so a remembered key is as private there as on the server's own address.
+var ownSite = served || /^[a-z0-9-]+\.github\.io$/i.test(location.hostname);
+function normServer(s) {
+  s = String(s || '').trim();
+  if (!s) return '';
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = 'https://' + s;
+  var u;
+  try { u = new URL(s); } catch (e) { return ''; }
+  if (u.protocol === 'wss:') u = new URL('https:' + s.slice(4));
+  else if (u.protocol === 'ws:') u = new URL('http:' + s.slice(3));
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+  return u.origin;
+}
+var bakedServer = normServer(VB_SERVER);
+var bakedKey = String(VB_KEY || '');
+var creds = (function () {
+  var s = '', k = '', remembered = false;
+  try {
+    var o = JSON.parse(store.get('creds') || 'null');
+    // Saved values only count while they override the same built-in values.
+    if (o && o.bs === bakedServer && o.bk === bakedKey) { s = normServer(o.s); k = String(o.k || ''); remembered = !!k; }
+  } catch (e) { /* ignore */ }
+  if (!s) s = bakedServer || (served ? location.origin : '');
+  if (!k) k = bakedKey;
+  return { server: s, key: k, remembered: remembered };
+})();
+function saveCreds(remember) {
+  // The address isn't secret and is always kept; the key only when asked to.
+  store.set('creds', JSON.stringify({ bs: bakedServer, bk: bakedKey, s: creds.server, k: remember ? creds.key : '' }));
+  creds.remembered = remember;
+}
+// One-click link: <this page>#k=KEY connects at once, with nothing to type.
+// Browsers never send the part after # to any server. On your own site (the
+// server's address or your github.io page) the key is then remembered on this
+// device, so the plain address works next time too. Either way it is taken
+// out of the address bar.
+(function () {
+  var m = /^#(?:.*&)?k(?:ey)?=([A-Za-z0-9._~-]{8,128})(?:&|$)/.exec(location.hash || '');
+  if (!m) return;
+  creds.key = m[1];
+  if (served) creds.server = location.origin;
+  if (ownSite) saveCreds(true);
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
+})();
+
+// ---------------------------------------------------------------- DOM
+var view = $('view'), canvas = $('screen'), kb = $('kb'), urlIn = $('url');
+var g2d = canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d');
+
+// ---------------------------------------------------------------- toasts
+function toast(msg, opt) {
+  opt = opt || {};
+  var t = h('div', 'toast');
+  t.appendChild(h('span', null, msg));
+  var closed = false;
+  var close = function () { if (closed) return; closed = true; if (t.parentNode) t.parentNode.removeChild(t); };
+  if (opt.href) {
+    var a = h('a', null, opt.action || 'Open');
+    a.href = opt.href; a.target = '_blank'; a.rel = 'noopener';
+    a.addEventListener('click', function () { setTimeout(close, 300); });
+    t.appendChild(a);
+  } else if (opt.action) {
+    var b = h('button', null, opt.action);
+    b.addEventListener('click', function () { close(); opt.onAction(); });
+    t.appendChild(b);
+  }
+  var box = $('toasts');
+  box.appendChild(t);
+  while (box.children.length > 4) box.removeChild(box.firstChild);
+  if (!opt.sticky) setTimeout(close, opt.ms || (opt.action ? 9000 : 4000));
+  return { close: close, set: function (m) { t.firstChild.textContent = m; } };
+}
+
+// ---------------------------------------------------------------- clipboard (local)
+function execCopy(text) {
+  var ta = h('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.appendChild(ta);
+  var prev = document.activeElement;
+  var ok = false;
+  try { ta.select(); ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  if (prev && prev.focus) { try { prev.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  return ok;
+}
+function copyText(text, quietOk) {
+  var fail = function () {
+    if (execCopy(text)) { if (!quietOk) toast('Copied.'); return; }
+    toast('Text from the page is ready to copy.', { action: 'Copy', onAction: function () { manualCopy(text); } });
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { if (!quietOk) toast('Copied.'); }, fail);
+  } else fail();
+}
+function manualCopy(text) {
+  if (execCopy(text)) { toast('Copied.'); return; }
+  var ta = h('textarea', 'marea');
+  ta.value = text;
+  ta.readOnly = true;
+  openModal({ title: 'Copy this text', body: [h('div', 'hint', 'Your browser blocked automatic copying. Select the text and copy it.'), ta], buttons: [{ label: 'Close', ok: true, primary: true }] });
+  setTimeout(function () { ta.focus(); ta.select(); }, 30);
+}
+
+// ---------------------------------------------------------------- modal
+var modal = null;
+function openModal(o) {
+  if (modal) modal.finish(null);
+  var box = $('modal'), card = $('mcard');
+  card.textContent = '';
+  if (o.title) card.appendChild(h('div', 'mtitle', o.title));
+  (o.body || []).forEach(function (n) { if (n) card.appendChild(n); });
+  var row = h('div', 'mbtns');
+  var done = false;
+  var m = {
+    finish: function (result) {
+      if (done) return;
+      done = true;
+      box.hidden = true;
+      card.textContent = '';
+      if (modal === m) modal = null;
+      if (result === true && o.onOk) o.onOk();
+      else if (result === false && o.onCancel) o.onCancel();
+      if (o.onClose) o.onClose(result);
+      refocus();
+    },
+    o: o,
+  };
+  (o.buttons || []).forEach(function (b) {
+    var btn = h('button', 'btn' + (b.primary ? ' primary' : ''), b.label);
+    btn.addEventListener('click', function () { if (b.run) b.run(m); else m.finish(!!b.ok); });
+    row.appendChild(btn);
+  });
+  if (o.buttons && o.buttons.length) card.appendChild(row);
+  box.hidden = false;
+  modal = m;
+  setTimeout(function () {
+    if (modal !== m) return;
+    var f = o.focus || card.querySelector('.btn.primary') || card.querySelector('button');
+    if (f && !(isTouch && f.tagName === 'INPUT' && o.noTouchFocus)) { try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }, 20);
+  return m;
+}
+$('modal').addEventListener('keydown', function (e) {
+  if (!modal) return;
+  if (e.key === 'Escape') { e.preventDefault(); modal.finish(false); }
+  else if (e.key === 'Enter' && modal.o.enterOk && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') { e.preventDefault(); modal.finish(true); }
+});
+$('modal').addEventListener('pointerdown', function (e) {
+  if (e.target === $('modal') && modal && modal.o.outsideCancel) modal.finish(false);
+});
+
+// ---------------------------------------------------------------- overlay (connect / status)
+// The address is built in (the server serves this page, or it is baked into
+// this file), so only the password is asked for.
+function fixedServer() {
+  return (served && creds.server === location.origin) || (!!bakedServer && creds.server === bakedServer);
+}
+function showForm(msg) {
+  $('ov').hidden = false;
+  $('cStatus').hidden = true;
+  $('cForm').hidden = false;
+  $('fServer').value = creds.server;
+  $('fKey').value = creds.key;
+  // On a site shared with other pages (htmlrunner.com, ...) the key is only kept when asked to.
+  $('fRemember').checked = creds.remembered || ownSite;
+  $('fRemHint').hidden = ownSite;
+  var fixed = fixedServer();
+  var showServer = !fixed || !!$('fServerWrap').dataset.show;
+  $('fServerWrap').hidden = !showServer;
+  $('fOther').hidden = showServer;
+  $('fHint').hidden = fixed;
+  $('fSub').textContent = showServer ? 'Enter your server’s address and password.' : 'Enter your password to open your browser.';
+  $('fMsg').textContent = msg || '';
+  updateLock();
+  setTimeout(function () {
+    var f = showServer && !creds.server ? $('fServer') : !creds.key ? $('fKey') : $('fConnect');
+    if (f.offsetParent && !f.disabled && !isTouch && mayFocus()) f.focus();
+  }, 30);
+}
+// After too many wrong passwords the server blocks this network for a while:
+// the button counts down instead of sending more tries. Kept only in memory,
+// since another network (mobile data) isn't blocked.
+var lockAt = 0, lockTimer = 0;
+function clockText(ms) {
+  var s = Math.ceil(ms / 1000), hr = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return (hr ? hr + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (sec < 10 ? '0' : '') + sec;
+}
+function updateLock() {
+  clearTimeout(lockTimer);
+  var btn = $('fConnect'), left = lockAt - Date.now();
+  if (left <= 0) {
+    if (btn.disabled) { btn.disabled = false; btn.textContent = 'Connect'; $('fMsg').textContent = ''; }
+    lockAt = 0;
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Try again in ' + clockText(left);
+  lockTimer = setTimeout(updateLock, (left % 1000) + 20);
+}
+function shakeField() {
+  var el = $('fPw');
+  el.classList.remove('shake');
+  void el.offsetWidth; // restart the animation
+  el.classList.add('shake');
+}
+var EYE_SVG = '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+$('fEye').addEventListener('click', function () {
+  var k = $('fKey'), show = k.type === 'password';
+  k.type = show ? 'text' : 'password';
+  $('fEyeIc').innerHTML = show ? EYE_SVG + '<path d="M4 4l16 16"/>' : EYE_SVG;
+  this.title = show ? 'Hide password' : 'Show password';
+  this.setAttribute('aria-label', this.title);
+  if (!isTouch) k.focus();
+});
+$('fOther').addEventListener('click', function () {
+  var typed = $('fKey').value;
+  $('fServerWrap').dataset.show = '1';
+  showForm($('fMsg').textContent);
+  $('fKey').value = typed;
+  if (!isTouch) $('fServer').focus();
+});
+function showStatus(msg, opt) {
+  opt = opt || {};
+  $('ov').hidden = false;
+  $('cForm').hidden = true;
+  $('cStatus').hidden = false;
+  $('sSpin').hidden = opt.spin === false;
+  var sm = $('sMsg');
+  sm.textContent = msg;
+  sm.className = opt.error ? 'err' : '';
+  $('sDetail').textContent = opt.detail || '';
+  var row = $('sBtns');
+  row.textContent = '';
+  (opt.buttons || []).forEach(function (b) {
+    var btn = h('button', 'btn' + (b[2] ? ' primary' : ''), b[0]);
+    btn.addEventListener('click', b[1]);
+    row.appendChild(btn);
+  });
+}
+function hideOverlay() { $('ov').hidden = true; }
+$('fConnect').addEventListener('click', submitForm);
+['fServer', 'fKey'].forEach(function (id) {
+  $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitForm(); } });
+});
+function submitForm() {
+  if (lockAt > Date.now()) return;
+  var s = $('fServerWrap').hidden ? creds.server : normServer($('fServer').value);
+  var k = $('fKey').value.trim();
+  if (!s) { $('fMsg').textContent = 'Enter the server address, like https://1-2-3-4.sslip.io'; return; }
+  if (location.protocol === 'https:' && /^http:/.test(s)) {
+    $('fMsg').textContent = 'This page is loaded over HTTPS, so the server address must start with https:// (browsers block plain http:// connections from secure pages).';
+    return;
+  }
+  if (!k) { $('fMsg').textContent = 'Enter your password.'; shakeField(); return; }
+  if (k.length < 8) { $('fMsg').textContent = 'Wrong password.'; shakeField(); return; }
+  creds.server = s;
+  creds.key = k;
+  saveCreds($('fRemember').checked);
+  connectNow();
+}
+
+// ---------------------------------------------------------------- connection
+var ws = null;
+var authed = false, ready = false, everReady = false, manualClose = false;
+var reconnectTimer = 0, reconnectDelay = 1000, attempt = 0, authMsg = '', authInfo = null;
+var pingTimer = 0, lastRx = 0, lastBuffered = 0, helloHidden = false;
+var stat = { frames: 0, bytes: 0, abytes: 0, rtt: 0, drawn: 0 };
+var audioOk = false, opusOk = null;
+
+function setConn(state, title) {
+  var c = $('conn');
+  c.className = state || '';
+  c.title = title || '';
+}
+function wsUrl() { return creds.server.replace(/^http/, 'ws') + '/ws'; }
+
+function connectNow() {
+  clearTimeout(reconnectTimer);
+  if (ws) { manualClose = true; try { ws.close(); } catch (e) { /* ignore */ } ws = null; }
+  manualClose = false;
+  if (!creds.server || !creds.key) { showForm(''); return; }
+  attempt++;
+  authed = false; ready = false; authMsg = ''; authInfo = null;
+  lastSeq = 0;
+  showStatus(everReady ? 'Reconnecting\u2026' : 'Connecting\u2026', { detail: fixedServer() ? '' : creds.server.replace(/^https?:\/\//, '') });
+  setConn('warn', 'Connecting');
+  var myAttempt = attempt;
+  checkOpus().then(function () {
+    if (myAttempt !== attempt) return;
+    var sock;
+    try { sock = new WebSocket(wsUrl()); } catch (e) {
+      showForm('That server address is not valid.');
+      return;
+    }
+    ws = sock;
+    sock.binaryType = 'arraybuffer';
+    sock.onopen = function () {
+      if (ws !== sock) return;
+      var s = viewSize();
+      helloHidden = document.visibilityState === 'hidden';
+      sock.send(JSON.stringify({
+        t: 'hello', key: creds.key, p: PROTOCOL, w: s.w, h: s.h, dpr: wantDpr(s), q: settings.quality,
+        audio: audioFormat(), tz: timeZone(), hidden: helloHidden,
+      }));
+      lastResize = s.w + 'x' + s.h + '@' + wantDpr(s);
+      authed = true;
+    };
+    sock.onmessage = function (ev) { if (ws === sock) onMessage(ev); };
+    sock.onerror = noop;
+    sock.onclose = function (ev) { if (ws === sock) onClose(ev); };
+  });
+}
+
+function dropDead() {
+  var s = ws;
+  if (!s) return;
+  s.onclose = null;
+  s.onmessage = null;
+  try { s.close(); } catch (e) { /* ignore */ }
+  onClose({ code: 1006 });
+}
+function resetPointers() {
+  mouseButtons = 0;
+  moveQ = null;
+  wheelQ = null;
+  tp = {};
+  tMode = null;
+  stopInertia();
+}
+function onClose(ev) {
+  var wasReady = ready;
+  ws = null; authed = false; ready = false;
+  clearInterval(pingTimer);
+  resetPointers();
+  audioStop();
+  releaseAllKeys(true);
+  setConn('bad', 'Disconnected');
+  closeTransient();
+  if (manualClose) return;
+  var code = ev.code;
+  if (code === 4001) {
+    // A remembered key that stopped working (new-key, old link) isn't tried again on every visit.
+    creds.key = '';
+    if (creds.remembered) saveCreds(false);
+    var left = authInfo && typeof authInfo.left === 'number' ? authInfo.left : 0;
+    showForm(left > 0 ? 'Wrong password. ' + left + (left === 1 ? ' try' : ' tries') + ' left.' : (authMsg || 'Wrong password.'));
+    shakeField();
+    return;
+  }
+  if (code === 4004) { showForm(authMsg || 'This page does not match the server version.'); return; }
+  if (code === 4005) {
+    var info = authInfo || {};
+    if (info.wrong) { creds.key = ''; if (creds.remembered) saveCreds(false); }
+    if (typeof info.retry === 'number' && info.retry > 0) lockAt = Date.now() + info.retry * 1000;
+    showForm(lockAt > Date.now() ? (info.wrong ? 'Wrong password. ' : '') + 'Too many wrong passwords from your network.' : (authMsg || 'Too many wrong passwords from your network. Try again later.'));
+    if (info.wrong) shakeField();
+    return;
+  }
+  if (code === 4002) {
+    showStatus('This browser is open somewhere else', {
+      spin: false,
+      detail: 'Another window or device connected to your server, so this one stepped aside.',
+      buttons: [['Use it here', function () { reconnectDelay = 1000; connectNow(); }, true]],
+    });
+    return;
+  }
+  var delay = wasReady ? 400 : reconnectDelay;
+  if (!wasReady) reconnectDelay = Math.min(15000, Math.round(reconnectDelay * 1.8));
+  var msg = code === 4003 ? 'The server is restarting\u2026' : everReady ? 'Connection lost \u2014 reconnecting\u2026' : 'Can\u2019t connect to the server';
+  showStatus(msg, {
+    error: !everReady,
+    detail: '',
+    buttons: [['Retry now', function () { reconnectDelay = 1000; connectNow(); }, true], ['Change server or password', function () { clearTimeout(reconnectTimer); $('fServerWrap').dataset.show = '1'; showForm(''); }]],
+  });
+  if (!everReady && !wasReady) diagnose();
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(connectNow, delay);
+}
+
+function diagnose() {
+  var s = creds.server;
+  var my = attempt;
+  var put = function (t) { if (my === attempt && !$('cStatus').hidden) $('sDetail').textContent = t; };
+  if (location.protocol === 'https:' && /^http:/.test(s)) { put('This page is loaded over HTTPS, so the server address must start with https://'); return; }
+  var ctl = window.AbortController ? new AbortController() : null;
+  var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
+  fetch(s + '/health', { cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(function (r) { return r.json(); }).then(function (j) {
+    clearTimeout(timer);
+    if (j && j.app === 'vps-browser') put('The server answers, but the live connection was refused. After 5 wrong passwords the server blocks your network for an hour; a proxy or firewall that blocks WebSockets causes this too.');
+    else put('Something answers at this address, but it is not VPS Browser. Check the address.');
+  }).catch(function () {
+    clearTimeout(timer);
+    put('Can\u2019t reach ' + s + '\n\u2022 Check the address.\n\u2022 Right after installing, the HTTPS certificate can take a minute or two.\n\u2022 Ports 80 and 443 must be open in your VPS provider\u2019s firewall.\n\u2022 On the VPS, "vps-browser status" shows whether it is running.\n\u2022 If the address opens in a normal browser tab, the site running this page is blocking the connection: use the address directly instead.');
+  });
+}
+
+function send(obj) {
+  if (ws && authed && ws.readyState === 1) ws.send(JSON.stringify(obj));
+}
+
+function onMessage(ev) {
+  lastRx = performance.now();
+  if (typeof ev.data !== 'string') {
+    var buf = ev.data;
+    if (!buf || buf.byteLength < 2) return;
+    var type = new Uint8Array(buf, 0, 1)[0];
+    if (type === 1) { if (buf.byteLength > 9) onFrame(buf); }
+    else if (type === 2) onAudio(buf);
+    return;
+  }
+  var m;
+  try { m = JSON.parse(ev.data); } catch (e) { return; }
+  if (!m || typeof m.t !== 'string') return;
+  switch (m.t) {
+    case 'auth': if (!m.ok) { authMsg = String(m.msg || ''); authInfo = { left: m.left, retry: m.retry, wrong: !!m.wrong }; } break;
+    case 'status':
+      if (!ready || m.error) showStatus(String(m.msg || ''), { error: !!m.error, buttons: [['Change server or password', function () { $('fServerWrap').dataset.show = '1'; manualClose = true; if (ws) ws.close(); showForm(''); }]] });
+      else showStatus(String(m.msg || ''));
+      ready = false;
+      resetPointers();
+      break;
+    case 'ready': onReady(m); break;
+    case 'tabs': setTabs(m); break;
+    case 'favicon': setFavicon(m.id, m.data); renderTabs(); break;
+    case 'cursor': if (typeof m.c === 'string' && /^[a-z-]{1,20}$/.test(m.c)) canvas.style.cursor = m.c; break;
+    case 'clipboard':
+      if (typeof m.text === 'string' && m.text) {
+        if (performance.now() - lastGestureAt < 5000) copyText(m.text);
+        else toast('Text from the page is ready to copy.', { action: 'Copy', onAction: function () { manualCopy(m.text); } });
+      }
+      break;
+    case 'dialog': openDialog(m); break;
+    case 'dialog-close': if (modal && modal.o.dialogId === m.id) modal.finish(null); break;
+    case 'filechooser': openFileChooser(m); break;
+    case 'select': openSelect(m); break;
+    case 'download': onDownload(m); break;
+    case 'toast': if (m.msg) toast(String(m.msg)); break;
+    case 'editfocus': onEditFocus(!!m.on); break;
+    case 'kicked': break;
+    case 'hb': break; // heartbeat: only keeps lastRx fresh
+    case 'pong': if (typeof m.ts === 'number') stat.rtt = Math.max(0, Math.round(performance.now() - m.ts)); break;
+    default: break;
+  }
+}
+
+function onReady(m) {
+  var first = !everReady;
+  $('app').classList.remove('pre');
+  ready = true;
+  everReady = true;
+  reconnectDelay = 1000;
+  audioOk = !!m.audio;
+  homeUrl = typeof m.home === 'string' ? m.home : '';
+  favicons = {};
+  var f = m.favicons || {};
+  Object.keys(f).forEach(function (id) { setFavicon(id, f[id]); });
+  setTabs(m);
+  hideOverlay();
+  setConn('ok', 'Connected to ' + creds.server.replace(/^https?:\/\//, ''));
+  $('mInfo').textContent = 'Connected to ' + creds.server.replace(/^https?:\/\//, '') + ' \u00b7 v' + VERSION;
+  $('mLink').hidden = !ownSite;
+  clearInterval(pingTimer);
+  lastRx = performance.now();
+  pingTimer = setInterval(function () {
+    if (document.visibilityState === 'hidden' || !ready) return;
+    // An upload still going out is also a sign of life.
+    var b = ws ? ws.bufferedAmount : 0;
+    if (b !== lastBuffered) { lastBuffered = b; lastRx = performance.now(); }
+    // Nothing at all from the server for 15 s (it sends something every 5 s):
+    // the connection died without the browser noticing (Wi-Fi to mobile data,
+    // a sleeping laptop...). Reconnect.
+    if (performance.now() - lastRx > 15000) { dropDead(); return; }
+    send({ t: 'ping', ts: Math.round(performance.now()) });
+  }, 2000);
+  // The tab may have been hidden or shown while connecting.
+  if ((document.visibilityState === 'hidden') !== helloHidden) send({ t: 'pause', on: document.visibilityState === 'hidden' });
+  sendResize(true);
+  if (first && !isTouch) focusKb();
+}
+
+// ---------------------------------------------------------------- tabs + toolbar
+var tabs = [], activeTab = null, favicons = {}, homeUrl = '';
+function setFavicon(id, data) {
+  if (typeof data === 'string' && /^data:image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon|svg\+xml|bmp);base64,[A-Za-z0-9+\/=]+$/.test(data) && data.length < 200000) favicons[id] = data;
+  else delete favicons[id];
+}
+function setTabs(m) {
+  tabs = Array.isArray(m.tabs) ? m.tabs.filter(function (t) { return t && typeof t.id === 'number'; }) : [];
+  activeTab = typeof m.active === 'number' ? m.active : (tabs[0] ? tabs[0].id : null);
+  renderTabs();
+  renderToolbar();
+}
+function curTab() {
+  for (var i = 0; i < tabs.length; i++) if (tabs[i].id === activeTab) return tabs[i];
+  return null;
+}
+function tabLabel(t) {
+  if (t.title) return String(t.title);
+  if (!t.url || t.url === 'about:blank') return 'New tab';
+  try { var u = new URL(t.url); return u.host + (u.pathname !== '/' ? u.pathname : ''); } catch (e) { return String(t.url); }
+}
+function renderTabs() {
+  var box = $('tabs');
+  box.textContent = '';
+  tabs.forEach(function (t) {
+    var el = h('div', 'tab' + (t.id === activeTab ? ' active' : '') + (t.crashed ? ' crashed' : ''));
+    el.setAttribute('role', 'tab');
+    var label = tabLabel(t);
+    el.title = label + (t.url && t.url !== label ? '\n' + t.url : '');
+    var ic = h('span', 'ic');
+    if (t.loading) ic.appendChild(h('span', 'spin'));
+    else if (favicons[t.id]) { var img = h('img'); img.alt = ''; img.src = favicons[t.id]; ic.appendChild(img); }
+    else ic.appendChild(h('span', 'globe'));
+    el.appendChild(ic);
+    el.appendChild(h('span', 'ttl', t.crashed ? 'Crashed \u2014 ' + label : label));
+    var x = h('button', 'x');
+    x.title = 'Close tab';
+    x.setAttribute('aria-label', 'Close tab');
+    x.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    x.addEventListener('click', function (e) { e.stopPropagation(); send({ t: 'close', id: t.id }); });
+    el.appendChild(x);
+    el.addEventListener('mousedown', function (e) { if (e.button === 1) e.preventDefault(); });
+    el.addEventListener('auxclick', function (e) { if (e.button === 1) { e.preventDefault(); send({ t: 'close', id: t.id }); } });
+    el.addEventListener('click', function () { if (t.id !== activeTab) send({ t: 'switch', id: t.id }); refocus(); });
+    box.appendChild(el);
+    if (t.id === activeTab) setTimeout(function () { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* ignore */ } }, 0);
+  });
+}
+$('tabs').addEventListener('wheel', function (e) {
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $('tabs').scrollLeft += e.deltaY; e.preventDefault(); }
+}, { passive: false });
+
+var RELOAD_SVG = '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>';
+var STOP_SVG = '<path d="M6 6l12 12M18 6L6 18"/>';
+function renderToolbar() {
+  var t = curTab();
+  $('back').disabled = !t || !t.back;
+  $('fwd').disabled = !t || !t.fwd;
+  var loading = !!(t && t.loading);
+  $('prog').className = loading ? 'on' : '';
+  $('reloadIc').innerHTML = loading ? STOP_SVG : RELOAD_SVG;
+  $('reload').title = loading ? 'Stop' : 'Reload (F5)';
+  if (document.activeElement !== urlIn) urlIn.value = t && t.url && t.url !== 'about:blank' ? t.url : '';
+  $('lock').hidden = !(t && /^https:/.test(t.url || ''));
+  document.title = t ? tabLabel(t) + ' \u2014 VPS Browser' : 'VPS Browser';
+}
+
+function navigate(text) {
+  var s = String(text || '').trim();
+  if (!s) return;
+  var target;
+  if (/^(https?:\/\/|about:blank$)/i.test(s)) target = s;
+  else if (/^(localhost|\[[0-9a-f:]+\]|\d{1,3}(\.\d{1,3}){3})(:\d+)?([\/?#].*)?$/i.test(s)) target = 'http://' + s;
+  else if (!/\s/.test(s) && /^[^\/?#:@]+\.[a-z][a-z0-9-]{1,62}\.?(:\d{1,5})?([\/?#].*)?$/i.test(s)) target = 'https://' + s;
+  else if (!/\s/.test(s) && /^[a-z][a-z0-9+.-]*:\/\//i.test(s)) { toast('Only http:// and https:// addresses can be opened.'); return; }
+  else target = ENGINES[settings.engine][1] + encodeURIComponent(s);
+  send({ t: 'nav', url: target });
+}
+urlIn.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    navigate(urlIn.value);
+    urlIn.blur();
+    if (!isTouch) focusKb(); // on phones this closes the on-screen keyboard
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    urlIn.blur();
+    renderToolbar();
+    if (!isTouch) focusKb();
+  }
+});
+urlIn.addEventListener('focus', function () { setTimeout(function () { try { urlIn.select(); } catch (e) { /* ignore */ } }, 0); });
+urlIn.addEventListener('blur', function () { setTimeout(renderToolbar, 0); });
+$('back').addEventListener('click', function () { send({ t: 'back' }); refocus(); });
+$('fwd').addEventListener('click', function () { send({ t: 'fwd' }); refocus(); });
+$('reload').addEventListener('click', function (e) {
+  var t = curTab();
+  if (t && t.loading) send({ t: 'stop' }); else send({ t: 'reload', hard: e.shiftKey });
+  refocus();
+});
+$('home').addEventListener('click', function () { send({ t: 'home' }); refocus(); });
+$('newtab').addEventListener('click', function () { send({ t: 'newtab' }); refocus(); });
+
+// ---------------------------------------------------------------- viewport size
+function viewSize() {
+  var r = view.getBoundingClientRect();
+  return { w: Math.max(1, Math.round(r.width)), h: Math.max(1, Math.round(r.height)) };
+}
+function wantDpr(s) {
+  var d = window.devicePixelRatio || 1;
+  if (!settings.hidpi) d = 1;
+  d = clamp(d, 1, 2);
+  while (d > 1 && s.w * s.h * d * d > 4200000) d -= 0.25;
+  return Math.max(1, Math.round(d * 100) / 100);
+}
+var lastResize = '', resizeTimer = 0;
+function sendResize(force) {
+  if (!ready) return;
+  var s = viewSize();
+  var d = wantDpr(s);
+  var k = s.w + 'x' + s.h + '@' + d;
+  if (!force && k === lastResize) return;
+  lastResize = k;
+  send({ t: 'resize', w: s.w, h: s.h, dpr: d });
+}
+function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { sendResize(false); }, 120); }
+if (window.ResizeObserver) new ResizeObserver(onResize).observe(view);
+window.addEventListener('resize', onResize);
+
+function timeZone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
+}
+
+// ---------------------------------------------------------------- frames
+var lastSeq = 0, remoteW = 0, remoteH = 0, haveFrame = false, lastFrameAt = 0;
+function onFrame(buf) {
+  var dv = new DataView(buf);
+  var seq = dv.getUint32(1), cw = dv.getUint16(5), ch = dv.getUint16(7);
+  stat.frames++;
+  stat.bytes += buf.byteLength;
+  var blob = new Blob([new Uint8Array(buf, 9)], { type: 'image/jpeg' });
+  decodeImage(blob).then(function (img) { drawFrame(img, seq, cw, ch); }, noop).then(function () {
+    if (ws && ws.readyState === 1) ws.send('{"t":"ack","s":' + seq + '}');
+  });
+}
+function decodeImage(blob) {
+  if (window.createImageBitmap) return createImageBitmap(blob);
+  return new Promise(function (resolve, reject) {
+    var u = URL.createObjectURL(blob);
+    var im = new Image();
+    im.onload = function () { URL.revokeObjectURL(u); resolve(im); };
+    im.onerror = function () { URL.revokeObjectURL(u); reject(new Error('decode')); };
+    im.src = u;
+  });
+}
+function drawFrame(img, seq, cw, ch) {
+  // Skip a frame that finished decoding after a newer one.
+  if (lastSeq && seq !== lastSeq && ((seq - lastSeq) >>> 0) >= 0x80000000) { if (img.close) img.close(); return; }
+  lastSeq = seq;
+  var w = img.width, hh = img.height;
+  if (canvas.width !== w || canvas.height !== hh) { canvas.width = w; canvas.height = hh; }
+  g2d.drawImage(img, 0, 0);
+  if (img.close) img.close();
+  remoteW = cw;
+  remoteH = ch;
+  stat.drawn++;
+  lastFrameAt = performance.now();
+  if (!haveFrame) { haveFrame = true; canvas.classList.add('on'); }
+}
+function displayScale() {
+  var r = canvas.getBoundingClientRect();
+  var cw = remoteW || r.width || 1, ch = remoteH || r.height || 1;
+  return { r: r, s: Math.min(r.width / cw, r.height / ch) || 1, cw: cw, ch: ch };
+}
+function toRemote(cx, cy) {
+  var d = displayScale();
+  var x = (cx - d.r.left) / d.s, y = (cy - d.r.top) / d.s;
+  return { x: Math.round(clamp(x, 0, d.cw - 1) * 10) / 10, y: Math.round(clamp(y, 0, d.ch - 1) * 10) / 10 };
+}
+
+// ---------------------------------------------------------------- mouse input
+var CDP_MASK = [1, 4, 2, 8, 16]; // DOM button index -> buttons bit
+var moveQ = null, wheelQ = null, flushQueued = false;
+var clicks = { t: 0, x: 0, y: 0, b: -1, c: 0 };
+var mouseButtons = 0;
+var stickyCtrl = false;
+
+function mods(e) {
+  var m = 0;
+  if (e.altKey) m |= 1;
+  if (e.shiftKey) m |= 8;
+  if (isMac) { if (e.metaKey || e.ctrlKey) m |= 2; } else { if (e.ctrlKey) m |= 2; if (e.metaKey) m |= 4; }
+  if (stickyCtrl) m |= 2;
+  return m;
+}
+function queueFlush() {
+  if (flushQueued) return;
+  flushQueued = true;
+  (window.requestAnimationFrame || setTimeout)(flushInput, 16);
+  setTimeout(flushInput, 50); // rAF doesn't run in hidden/throttled frames
+}
+function flushInput() {
+  flushQueued = false;
+  if (moveQ) { send(moveQ); moveQ = null; }
+  if (wheelQ) {
+    if (Math.abs(wheelQ.dx) >= 0.5 || Math.abs(wheelQ.dy) >= 0.5) {
+      wheelQ.dx = Math.round(wheelQ.dx); wheelQ.dy = Math.round(wheelQ.dy);
+      send(wheelQ);
+    }
+    wheelQ = null;
+  }
+}
+function queueMove(x, y, bs, mod) { moveQ = { t: 'm', e: 'move', x: x, y: y, bs: bs, mod: mod }; queueFlush(); }
+function queueWheel(x, y, dx, dy, mod) {
+  if (!wheelQ) wheelQ = { t: 'w', x: x, y: y, dx: 0, dy: 0, mod: mod };
+  wheelQ.x = x; wheelQ.y = y; wheelQ.dx += dx; wheelQ.dy += dy; wheelQ.mod = mod;
+  queueFlush();
+}
+
+canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+canvas.addEventListener('mousedown', function (e) { e.preventDefault(); });
+canvas.addEventListener('pointerdown', function (e) {
+  if (e.pointerType === 'touch') { touchDown(e); return; }
+  e.preventDefault();
+  closeMenus();
+  audioUnlock();
+  if (composing) kb.blur(); // commit what the input method has before the click
+  focusKb();
+  if (!ready) return;
+  if (e.button === 3 || e.button === 4) { send({ t: e.button === 3 ? 'back' : 'fwd' }); return; }
+  try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+  var p = toRemote(e.clientX, e.clientY);
+  var now = performance.now();
+  var c = (e.button === clicks.b && now - clicks.t < 500 && Math.abs(p.x - clicks.x) < 5 && Math.abs(p.y - clicks.y) < 5) ? Math.min(3, clicks.c + 1) : 1;
+  clicks = { t: now, x: p.x, y: p.y, b: e.button, c: c };
+  mouseButtons |= CDP_MASK[e.button] || 1;
+  flushInput();
+  send({ t: 'm', e: 'move', x: p.x, y: p.y, bs: mouseButtons & ~(CDP_MASK[e.button] || 1), mod: mods(e) });
+  send({ t: 'm', e: 'down', x: p.x, y: p.y, b: e.button, bs: mouseButtons, c: c, mod: mods(e) });
+  placeKb(e.clientX, e.clientY);
+});
+canvas.addEventListener('pointermove', function (e) {
+  if (e.pointerType === 'touch') { touchMove(e); return; }
+  if (!ready) return;
+  var p = toRemote(e.clientX, e.clientY);
+  queueMove(p.x, p.y, mouseButtons, mods(e));
+});
+function mouseUp(e) {
+  if (e.pointerType === 'touch') { touchUp(e); return; }
+  var bit = CDP_MASK[e.button] || 0;
+  if (e.type !== 'pointerup' || e.button < 0) bit = mouseButtons;
+  if (!(mouseButtons & bit)) return;
+  if (!ready) { mouseButtons &= ~bit; return; }
+  var p = toRemote(e.clientX, e.clientY);
+  flushInput();
+  var buttons = [0, 1, 2, 3, 4].filter(function (b) { return bit & CDP_MASK[b]; });
+  buttons.forEach(function (b) {
+    mouseButtons &= ~CDP_MASK[b];
+    send({ t: 'm', e: 'up', x: p.x, y: p.y, b: b, bs: mouseButtons, c: b === clicks.b ? clicks.c : 1, mod: mods(e) });
+  });
+}
+canvas.addEventListener('pointerup', mouseUp);
+canvas.addEventListener('pointercancel', mouseUp);
+canvas.addEventListener('lostpointercapture', function (e) { if (e.pointerType !== 'touch' && mouseButtons) mouseUp(e); });
+canvas.addEventListener('wheel', function (e) {
+  e.preventDefault();
+  if (!ready) return;
+  var k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? (remoteH || 800) : 1;
+  var p = toRemote(e.clientX, e.clientY);
+  queueWheel(p.x, p.y, e.deltaX * k, e.deltaY * k, mods(e));
+}, { passive: false });
+canvas.addEventListener('pointerleave', function (e) {
+  // let hover effects end when the mouse leaves the view
+  if (e.pointerType === 'mouse' && !mouseButtons && ready) { var p = toRemote(e.clientX, e.clientY); queueMove(p.x, p.y, 0, 0); }
+});
+
+// ---------------------------------------------------------------- touch input
+// one finger: tap = click, double tap = double click, drag = scroll (with
+// momentum), long press = press-and-drag (select text / drag things);
+// two-finger tap = right click.
+var tp = {}, tMode = null, tStart = 0, lpTimer = 0, tFirst = null;
+var lastTap = { t: 0, x: 0, y: 0, c: 0 }, velo = { x: 0, y: 0, t: 0 }, inertiaRaf = 0, lastTapAt = 0;
+function touchDown(e) {
+  e.preventDefault();
+  audioUnlock();
+  closeMenus();
+  // A scroll still moving on screen: this touch only stops it. (Once the page
+  // reaches its end no new frames come, and a tap clicks again.)
+  var wasFlinging = !!inertiaRaf && performance.now() - lastFrameAt < 250;
+  stopInertia();
+  if (!ready) return;
+  try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+  // stop: this touch only stops a scroll that was still moving; it doesn't click
+  tp[e.pointerId] = { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, stop: wasFlinging };
+  var tCount = Object.keys(tp).length;
+  if (tCount === 1) {
+    tFirst = e.pointerId;
+    tMode = 'pending';
+    tStart = performance.now();
+    velo = { x: 0, y: 0, t: tStart };
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(function () {
+      if (tMode !== 'pending') return;
+      tMode = 'drag';
+      var t = tp[tFirst];
+      var p = toRemote(t.x, t.y);
+      send({ t: 'm', e: 'move', x: p.x, y: p.y, bs: 0, mod: mods(e) });
+      send({ t: 'm', e: 'down', x: p.x, y: p.y, b: 0, bs: 1, c: 1, mod: mods(e) });
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (x) { /* ignore */ } }
+    }, 450);
+  } else {
+    clearTimeout(lpTimer);
+    if (tMode === 'drag') {
+      var t0 = tp[tFirst] || tp[e.pointerId];
+      var q = toRemote(t0.x, t0.y);
+      send({ t: 'm', e: 'up', x: q.x, y: q.y, b: 0, bs: 0, c: 1, mod: 0 });
+    }
+    if (tMode === 'pending') tMode = 'two';
+    else if (tMode !== 'two') tMode = 'scroll';
+  }
+}
+function touchMove(e) {
+  var t = tp[e.pointerId];
+  if (!t) return;
+  e.preventDefault();
+  var dx = e.clientX - t.x, dy = e.clientY - t.y;
+  t.x = e.clientX; t.y = e.clientY;
+  var moved = Math.abs(t.x - t.sx) > 9 || Math.abs(t.y - t.sy) > 9;
+  if ((tMode === 'pending' || tMode === 'two') && moved) { tMode = 'scroll'; clearTimeout(lpTimer); }
+  if (tMode === 'scroll') {
+    if (Object.keys(tp).length > 1 && e.pointerId !== tFirst) return;
+    var d = displayScale();
+    var p = toRemote(t.x, t.y);
+    queueWheel(p.x, p.y, -dx / d.s, -dy / d.s, 0);
+    var now = performance.now(), dt = Math.max(1, now - velo.t);
+    velo = { x: 0.7 * (-dx / dt) + 0.3 * velo.x, y: 0.7 * (-dy / dt) + 0.3 * velo.y, t: now };
+  } else if (tMode === 'drag' && e.pointerId === tFirst) {
+    var p2 = toRemote(t.x, t.y);
+    queueMove(p2.x, p2.y, 1, 0);
+  }
+}
+function touchUp(e) {
+  var t = tp[e.pointerId];
+  if (!t) return;
+  delete tp[e.pointerId];
+  if (Object.keys(tp).length > 0) {
+    if (e.pointerId === tFirst) { var ids = Object.keys(tp); tFirst = ids.length ? Number(ids[0]) : null; }
+    return;
+  }
+  clearTimeout(lpTimer);
+  var cancelled = e.type === 'pointercancel';
+  if (tMode === 'pending' && !cancelled && !t.stop) tap(t.sx, t.sy);
+  else if (tMode === 'drag') {
+    var p = toRemote(t.x, t.y);
+    flushInput();
+    send({ t: 'm', e: 'up', x: p.x, y: p.y, b: 0, bs: 0, c: 1, mod: 0 });
+  } else if (tMode === 'scroll' && !cancelled) startInertia(t.x, t.y);
+  else if (tMode === 'two' && !cancelled && performance.now() - tStart < 600) {
+    var r = toRemote(t.sx, t.sy);
+    send({ t: 'm', e: 'move', x: r.x, y: r.y, bs: 0, mod: 0 });
+    send({ t: 'm', e: 'down', x: r.x, y: r.y, b: 2, bs: 2, c: 1, mod: 0 });
+    send({ t: 'm', e: 'up', x: r.x, y: r.y, b: 2, bs: 0, c: 1, mod: 0 });
+  }
+  tMode = null;
+}
+function tap(cx, cy) {
+  var now = performance.now();
+  var c = now - lastTap.t < 350 && Math.abs(cx - lastTap.x) < 25 && Math.abs(cy - lastTap.y) < 25 ? Math.min(3, lastTap.c + 1) : 1;
+  lastTap = { t: now, x: cx, y: cy, c: c };
+  var p = toRemote(cx, cy);
+  flushInput();
+  send({ t: 'm', e: 'move', x: p.x, y: p.y, bs: 0, mod: 0 });
+  send({ t: 'm', e: 'down', x: p.x, y: p.y, b: 0, bs: 1, c: c, mod: mods({}) });
+  send({ t: 'm', e: 'up', x: p.x, y: p.y, b: 0, bs: 0, c: c, mod: mods({}) });
+  if (stickyCtrl) setSticky(false);
+  lastTapAt = now;
+  hintPos = { x: cx, y: cy };
+  placeKb(cx, cy);
+}
+function startInertia(x, y) {
+  if (performance.now() - velo.t > 90) return;
+  var vx = velo.x, vy = velo.y;
+  if (Math.abs(vx) < 0.2 && Math.abs(vy) < 0.2) return;
+  var last = performance.now();
+  var step = function () {
+    var now = performance.now(), dt = Math.min(50, now - last);
+    last = now;
+    var decay = Math.pow(0.95, dt / 16);
+    vx *= decay; vy *= decay;
+    var d = displayScale();
+    var p = toRemote(x, y);
+    queueWheel(p.x, p.y, vx * dt / d.s, vy * dt / d.s, 0);
+    if (Math.abs(vx) < 0.03 && Math.abs(vy) < 0.03) { inertiaRaf = 0; return; }
+    inertiaRaf = requestAnimationFrame(step);
+  };
+  inertiaRaf = requestAnimationFrame(step);
+}
+function stopInertia() { if (inertiaRaf) { cancelAnimationFrame(inertiaRaf); inertiaRaf = 0; } }
+
+// ---------------------------------------------------------------- keyboard
+// A hidden textarea receives the keys. Plain key presses are forwarded as key
+// events; text from IMEs, dead keys, autocorrect and phone keyboards is worked
+// out by comparing the textarea's content before and after each change.
+var FILL = '          ';
+var kbShadow = FILL, composing = false;
+var downKeys = {};
+var hintPos = null;
+function kbReset() {
+  kb.value = FILL;
+  kbShadow = FILL;
+  try { kb.setSelectionRange(FILL.length, FILL.length); } catch (e) { /* ignore */ }
+}
+kbReset();
+// Sandboxed frames may forbid focus() until the user has clicked.
+var autoFocusOk = (function () {
+  try {
+    var fp = document.permissionsPolicy || document.featurePolicy;
+    if (fp && fp.allowsFeature) return fp.allowsFeature('focus-without-user-activation');
+  } catch (e) { /* old browser */ }
+  return true;
+})();
+function mayFocus() { return autoFocusOk || !navigator.userActivation || navigator.userActivation.isActive; }
+function focusKb() {
+  if (document.activeElement === kb || !mayFocus()) return;
+  try { kb.focus({ preventScroll: true }); } catch (e) { kb.focus(); }
+  kbReset();
+}
+function refocus() {
+  if (!isTouch && ready && !modal && $('ov').hidden) focusKb();
+}
+function placeKb(cx, cy) {
+  var r = view.getBoundingClientRect();
+  kb.style.left = clamp(cx - r.left, 0, r.width - 4) + 'px';
+  kb.style.top = clamp(cy - r.top, 0, r.height - 4) + 'px';
+}
+function sendKey(e, key, code, kc, loc, mod) {
+  send({ t: 'k', e: e, key: key, code: code, kc: kc, loc: loc || 0, mod: mod });
+}
+function pressKey(key, code, kc, mod) {
+  sendKey('down', key, code, kc, 0, mod || 0);
+  sendKey('up', key, code, kc, 0, mod || 0);
+}
+var KEYCODES = { Escape: 27, Tab: 9, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, Enter: 13, Backspace: 8, Delete: 46 };
+function sendText(text) {
+  text = text.replace(/\r\n?/g, '\n');
+  // A keyboard's own Enter key may arrive as a lone newline. Longer text with
+  // line breaks (pasted from a phone keyboard's clipboard, text expansion) is
+  // pasted, so the page gets line breaks rather than Enter presses that send.
+  if (text === '\n') { pressKey('Enter', 'Enter', 13, 0); return; }
+  if (text.indexOf('\n') >= 0) { send({ t: 'paste', text: text }); return; }
+  if (stickyCtrl && text.length === 1) {
+    var up = text.toUpperCase();
+    var code = /[A-Z]/.test(up) ? 'Key' + up : /[0-9]/.test(up) ? 'Digit' + up : '';
+    pressKey(text, code, up.charCodeAt(0), 2);
+    setSticky(false);
+    return;
+  }
+  send({ t: 'txt', text: text });
+}
+function kbSync() {
+  var v = kb.value, old = kbShadow;
+  if (v === old) return;
+  var p = 0, n = Math.min(v.length, old.length);
+  while (p < n && v.charCodeAt(p) === old.charCodeAt(p)) p++;
+  var del = old.length - p, ins = v.slice(p);
+  for (var i = 0; i < del; i++) pressKey('Backspace', 'Backspace', 8, 0);
+  if (ins) sendText(ins);
+  kbShadow = v;
+}
+kb.addEventListener('compositionstart', function () { composing = true; });
+kb.addEventListener('compositionupdate', function () { if (isTouch) setTimeout(function () { if (composing) kbSync(); }, 0); });
+kb.addEventListener('compositionend', function () {
+  composing = false;
+  kbSync(); // the committed text, before any key that follows it
+  setTimeout(function () { if (!composing) { kbSync(); kbReset(); } }, 0);
+});
+kb.addEventListener('input', function (e) {
+  if (composing || e.isComposing) { if (isTouch) kbSync(); return; }
+  kbSync();
+  if (kb.value.length > 200 || kb.value.length < FILL.length || kb.value.indexOf(FILL) !== 0 || isTouch) kbReset();
+});
+kb.addEventListener('paste', function (e) {
+  e.preventDefault();
+  var dt = e.clipboardData || window.clipboardData;
+  var text = dt ? dt.getData('text/plain') || dt.getData('text') : '';
+  if (text) send({ t: 'paste', text: text });
+  else if (dt && dt.files && dt.files.length) toast('Only text can be pasted. To send a file, use the page\u2019s upload button.');
+});
+kb.addEventListener('copy', function (e) { e.preventDefault(); });
+kb.addEventListener('cut', function (e) { e.preventDefault(); });
+kb.addEventListener('blur', function () { releaseAllKeys(false); setTimeout(updateKeysBar, 50); });
+kb.addEventListener('focus', function () { setTimeout(updateKeysBar, 50); });
+
+function releaseAllKeys(local) {
+  Object.keys(downKeys).forEach(function (id) {
+    var d = downKeys[id];
+    if (!local) sendKey('up', d.key, d.code, d.kc, d.loc, 0);
+  });
+  downKeys = {};
+}
+window.addEventListener('blur', function () { releaseAllKeys(false); });
+
+function localShortcut(e) {
+  var k = e.key, cmd = isMac ? e.metaKey : e.ctrlKey;
+  if ((cmd && !e.altKey && (k === 'l' || k === 'L')) || k === 'F6' || (!isMac && e.altKey && !e.ctrlKey && (k === 'd' || k === 'D'))) { urlIn.focus(); return true; }
+  if (k === 'F5' || (cmd && !e.altKey && (k === 'r' || k === 'R'))) { send({ t: 'reload', hard: e.shiftKey || e.ctrlKey && k === 'F5' }); return true; }
+  if (!isMac && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (k === 'ArrowLeft' || k === 'ArrowRight')) { send({ t: k === 'ArrowLeft' ? 'back' : 'fwd' }); return true; }
+  if (isMac && e.metaKey && !e.altKey && (k === '[' || k === ']')) { send({ t: k === '[' ? 'back' : 'fwd' }); return true; }
+  if (cmd && !e.altKey && !e.shiftKey && (k === 't' || k === 'T')) { send({ t: 'newtab' }); return true; }
+  if (cmd && !e.altKey && !e.shiftKey && (k === 'w' || k === 'W')) { if (activeTab != null) send({ t: 'close', id: activeTab }); return true; }
+  if (e.ctrlKey && !e.altKey && k === 'Tab' && tabs.length > 1) {
+    var i = tabs.findIndex(function (t) { return t.id === activeTab; });
+    var n = tabs[(i + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length];
+    if (n) send({ t: 'switch', id: n.id });
+    return true;
+  }
+  return false;
+}
+// Mac editing shortcuts that Linux Chrome spells differently.
+function macTranslate(e, key, code, kc) {
+  if (!isMac) return null;
+  var shift = e.shiftKey ? 8 : 0;
+  if (e.metaKey && !e.altKey) {
+    if (key === 'ArrowLeft') return ['Home', 'Home', 36, shift];
+    if (key === 'ArrowRight') return ['End', 'End', 35, shift];
+    if (key === 'ArrowUp') return ['Home', 'Home', 36, shift | 2];
+    if (key === 'ArrowDown') return ['End', 'End', 35, shift | 2];
+  }
+  if (e.altKey && !e.metaKey && !e.ctrlKey && (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'Backspace' || key === 'Delete')) return [key, code, kc, shift | 2];
+  return null;
+}
+kb.addEventListener('keydown', function (e) {
+  if (e.isComposing || composing || e.keyCode === 229) return;
+  if (!ready) return;
+  if (kb.value !== kbShadow) kbSync(); // text an input method committed goes first
+  var key = e.key || '';
+  if (localShortcut(e)) { e.preventDefault(); return; }
+  var cmd = isMac ? e.metaKey : e.ctrlKey;
+  // Let the browser fire a paste event (handled above) with the local clipboard.
+  if ((cmd && !e.altKey && (key === 'v' || key === 'V')) || (e.shiftKey && key === 'Insert')) return;
+  if (key === 'Dead' || key === 'Process' || key === 'Unidentified' || key === '') return;
+  var code = e.code || '', kc = e.keyCode || 0, loc = e.location || 0, mod = mods(e);
+  if (isMac && key === 'Meta') { key = 'Control'; code = code === 'MetaRight' ? 'ControlRight' : 'ControlLeft'; kc = 17; }
+  var single = Array.from(key).length === 1;
+  var ag = single && ((e.getModifierState && e.getModifierState('AltGraph')) || (isMac && e.altKey && !e.metaKey && !e.ctrlKey));
+  var tr = macTranslate(e, key, code, kc);
+  if (tr) { key = tr[0]; code = tr[1]; kc = tr[2]; mod = tr[3]; ag = false; }
+  e.preventDefault();
+  var id = e.code || e.key;
+  downKeys[id] = { key: key, code: code, kc: kc, loc: loc, mod: tr ? mod : null };
+  var msg = { t: 'k', e: 'down', key: key, code: code, kc: kc, loc: loc, mod: mod };
+  if (e.repeat) msg.rep = 1;
+  if (ag) msg.ag = 1;
+  send(msg);
+  if (stickyCtrl && key !== 'Control') setSticky(false);
+});
+kb.addEventListener('keyup', function (e) {
+  var id = e.code || e.key;
+  var d = downKeys[id];
+  if (!d) return;
+  delete downKeys[id];
+  e.preventDefault();
+  sendKey('up', d.key, d.code, d.kc, d.loc, d.mod != null ? d.mod : mods(e));
+});
+
+// Phone keyboard helpers
+var editFocused = false;
+function onEditFocus(on) {
+  editFocused = on;
+  if (!isTouch) return;
+  var hint = $('kbhint');
+  if (on && document.activeElement !== kb && performance.now() - lastTapAt < 1500 && hintPos) {
+    var r = view.getBoundingClientRect();
+    hint.style.left = clamp(hintPos.x - r.left, 60, r.width - 60) + 'px';
+    hint.style.top = clamp(hintPos.y - r.top, 0, r.height - 50) + 'px';
+    hint.hidden = false;
+    clearTimeout(hint._t);
+    hint._t = setTimeout(function () { hint.hidden = true; }, 4000);
+  } else if (!on) hint.hidden = true;
+}
+$('kbhint').addEventListener('pointerdown', function (e) { e.preventDefault(); });
+$('kbhint').addEventListener('click', function () { $('kbhint').hidden = true; focusKb(); });
+$('kbbtn').addEventListener('pointerdown', function (e) { e.preventDefault(); });
+$('kbbtn').addEventListener('click', function () {
+  // Focusing again brings the on-screen keyboard back even after the user
+  // dismissed it while the field kept focus. (Hide it with the keys bar.)
+  if (document.activeElement === kb) kb.blur();
+  focusKb();
+});
+function setSticky(on) { stickyCtrl = on; $('kCtrl').className = on ? 'on' : ''; }
+function updateKeysBar() {
+  var show = isTouch && document.activeElement === kb && ready;
+  if ($('keys').hidden === !show) return;
+  $('keys').hidden = !show;
+  if (!show) setSticky(false);
+}
+$('keys').addEventListener('pointerdown', function (e) { e.preventDefault(); });
+$('keys').addEventListener('click', function (e) {
+  var b = e.target.closest ? e.target.closest('button') : null;
+  if (!b) return;
+  var k = b.getAttribute('data-k');
+  if (k === 'ctrl') { setSticky(!stickyCtrl); return; }
+  if (k === 'hide') { kb.blur(); return; }
+  if (k === 'paste') { pasteDialog(); return; }
+  pressKey(k, k, KEYCODES[k] || 0, stickyCtrl ? 2 : 0);
+  if (stickyCtrl) setSticky(false);
+});
+if (isTouch) $('kbbtn').hidden = false;
+
+// ---------------------------------------------------------------- page dialogs
+function hostOf(origin) { try { return new URL(origin).host || 'This page'; } catch (e) { return 'This page'; } }
+function openDialog(m) {
+  var body = [h('div', 'mtext', String(m.msg || ''))];
+  var input = null;
+  if (m.kind === 'prompt') {
+    input = h('input', 'minput');
+    input.type = 'text';
+    input.value = String(m.value || '');
+    body.push(input);
+  }
+  var buttons = m.kind === 'alert' ? [{ label: 'OK', ok: true, primary: true }] : [{ label: 'Cancel', ok: false }, { label: 'OK', ok: true, primary: true }];
+  openModal({
+    title: m.embedded ? (m.origin ? 'An embedded page at ' + hostOf(m.origin) + ' says' : 'An embedded page says') : hostOf(m.origin) + ' says',
+    body: body,
+    buttons: buttons,
+    enterOk: true,
+    dialogId: m.id,
+    focus: input,
+    onOk: function () { send({ t: 'dialog', id: m.id, ok: true, text: input ? input.value : undefined }); },
+    onCancel: function () { send({ t: 'dialog', id: m.id, ok: m.kind === 'alert' }); },
+  });
+  if (input) setTimeout(function () { try { input.select(); } catch (e) { /* ignore */ } }, 40);
+}
+
+// ---------------------------------------------------------------- <select> picker
+function openSelect(m) {
+  var opts = Array.isArray(m.opts) ? m.opts : [];
+  var picked = false;
+  var list = h('div', 'opts');
+  var filter = null;
+  var items = [];
+  var lastGroup = '';
+  opts.forEach(function (o, i) {
+    var group = String(o[2] || '');
+    if (group !== lastGroup) { lastGroup = group; if (group) { var g = h('div', 'ogrp', group); list.appendChild(g); items.push({ g: g }); } }
+    var b = h('button', 'opt' + (i === m.sel ? ' sel' : ''), String(o[0] || '') || '\u00a0');
+    b.disabled = !!o[1];
+    b.addEventListener('click', function () {
+      picked = true;
+      send({ t: 'select-pick', id: m.id, i: i });
+      mm.finish(null);
+    });
+    list.appendChild(b);
+    items.push({ b: b, text: String(o[0] || '').toLowerCase() });
+  });
+  var body = [list];
+  if (opts.length > 10) {
+    filter = h('input', 'minput');
+    filter.type = 'text';
+    filter.placeholder = 'Filter\u2026';
+    filter.addEventListener('input', function () {
+      var q = filter.value.trim().toLowerCase();
+      items.forEach(function (it) {
+        if (it.b) it.b.hidden = !!q && it.text.indexOf(q) < 0;
+        if (it.g) it.g.hidden = !!q;
+      });
+    });
+    filter.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        var first = items.filter(function (it) { return it.b && !it.b.hidden && !it.b.disabled; })[0];
+        if (first) first.b.click();
+      }
+    });
+    body.unshift(filter);
+  }
+  var mm = openModal({
+    title: 'Choose an option',
+    body: body,
+    buttons: [{ label: 'Cancel', ok: false }],
+    outsideCancel: true,
+    transient: true,
+    focus: isTouch ? null : filter,
+    onClose: function () { if (!picked) send({ t: 'select-pick', id: m.id, i: -1 }); },
+  });
+  setTimeout(function () {
+    var s = list.querySelector('.opt.sel');
+    if (s) { try { s.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } }
+    if (!filter && s && !isTouch) s.focus({ preventScroll: true });
+  }, 30);
+}
+
+// ---------------------------------------------------------------- file uploads
+var MAX_UPLOAD = 75 * 1024 * 1024;
+function openFileChooser(m) {
+  var input = h('input');
+  input.type = 'file';
+  input.multiple = !!m.multiple;
+  if (m.accept) input.accept = String(m.accept);
+  input.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+  var started = false;
+  input.addEventListener('change', function () {
+    var files = Array.prototype.slice.call(input.files || []);
+    if (!files.length) return;
+    started = true;
+    mm.finish(null);
+    uploadFiles(m.id, files);
+  });
+  var what = m.multiple ? 'files' : 'a file';
+  var mm = openModal({
+    title: 'Upload ' + what,
+    body: [h('div', 'mtext', 'The page asks you to choose ' + what + (m.accept ? ' (' + m.accept + ')' : '') + '. You can also drop ' + (m.multiple ? 'them' : 'it') + ' here. It goes to your server and on to the page.'), input],
+    buttons: [{ label: 'Cancel', ok: false }, { label: 'Choose ' + what + '\u2026', primary: true, run: function () { input.click(); } }],
+    transient: true,
+    chooserId: m.id,
+    multiple: !!m.multiple,
+    markStarted: function () { started = true; },
+    onClose: function () { if (!started) send({ t: 'fc-cancel', id: m.id }); },
+  });
+}
+function uploadFiles(id, files) {
+  var ok = files.filter(function (f) { return f.size <= MAX_UPLOAD; });
+  if (ok.length < files.length) toast('Files over 75 MB can\u2019t be uploaded.');
+  if (!ok.length) { send({ t: 'fc-cancel', id: id }); return; }
+  var t = toast('Uploading\u2026', { sticky: true });
+  var enc = new TextEncoder();
+  var i = 0;
+  var next = function () {
+    if (i >= ok.length) { t.close(); return; }
+    var f = ok[i++];
+    t.set('Uploading ' + f.name + '\u2026');
+    var read = f.arrayBuffer ? f.arrayBuffer() : new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsArrayBuffer(f); });
+    read.then(function (buf) {
+      if (!ws || ws.readyState !== 1) throw new Error('not connected');
+      var hdr = enc.encode(JSON.stringify({ id: id, name: f.name, mime: f.type, n: ok.length }));
+      var out = new Uint8Array(5 + hdr.length + buf.byteLength);
+      out[0] = 0x10;
+      new DataView(out.buffer).setUint32(1, hdr.length);
+      out.set(hdr, 5);
+      out.set(new Uint8Array(buf), 5 + hdr.length);
+      ws.send(out.buffer);
+      var wait = function () {
+        if (!ws) { t.close(); return; }
+        if (ws.bufferedAmount > 256 * 1024) {
+          t.set('Uploading ' + f.name + '\u2026 ' + Math.max(0, Math.round(100 - 100 * ws.bufferedAmount / out.length)) + '%');
+          setTimeout(wait, 150);
+        } else next();
+      };
+      wait();
+    }).catch(function (e) { t.close(); toast('Upload failed: ' + (e && e.message || e)); });
+  };
+  next();
+}
+
+// ---------------------------------------------------------------- downloads
+var downloads = [];
+function onDownload(m) {
+  if (typeof m.id !== 'string') return;
+  var d = null;
+  for (var i = 0; i < downloads.length; i++) if (downloads[i].id === m.id) d = downloads[i];
+  if (!d) { d = { id: m.id, name: String(m.name || 'download') }; downloads.unshift(d); }
+  d.state = m.state;
+  d.size = m.size;
+  d.error = m.error;
+  if (typeof m.url === 'string' && /^\/dl\/[a-f0-9]{32}\//.test(m.url)) d.href = creds.server + m.url;
+  if (downloads.length > 30) downloads.length = 30;
+  if (m.state === 'done' && d.href) toast('Downloaded \u201c' + d.name + '\u201d', { href: d.href, action: 'Save' });
+  else if (m.state === 'failed' && m.error !== 'stopped') toast('Download failed: ' + d.name);
+  else if (m.state === 'progress') toast('Downloading \u201c' + d.name + '\u201d on the server\u2026');
+  if (m.state !== 'progress') d.unseen = true;
+  renderDownloads();
+}
+function fmtSize(n) {
+  if (!(n >= 0)) return '';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+  return (n / 1073741824).toFixed(2) + ' GB';
+}
+function renderDownloads() {
+  $('dlbtn').hidden = !downloads.length;
+  var unseen = downloads.filter(function (d) { return d.unseen; }).length;
+  $('dlbadge').hidden = !unseen;
+  $('dlbadge').textContent = String(unseen);
+  var box = $('dl');
+  box.textContent = '';
+  var head = h('div', 'dlh');
+  head.appendChild(h('span', null, 'Downloads (kept on the server for 2 hours)'));
+  box.appendChild(head);
+  downloads.forEach(function (d) {
+    var row = h('div', 'dli');
+    var nm = h('div', 'nm');
+    nm.appendChild(h('div', null, d.name));
+    nm.appendChild(h('div', 'st', d.state === 'done' ? fmtSize(d.size) : d.state === 'failed' ? (d.error === 'stopped' ? 'Stopped' : 'Failed' + (d.error ? ': ' + d.error : '')) : 'Downloading on the server\u2026'));
+    row.appendChild(nm);
+    if (d.state === 'progress') {
+      var stop = h('button', null, 'Stop');
+      stop.addEventListener('click', function () { send({ t: 'dl-cancel', id: d.id }); });
+      row.appendChild(stop);
+    }
+    if (d.state === 'done' && d.href) {
+      var a = h('a', null, 'Save');
+      a.href = d.href; a.target = '_blank'; a.rel = 'noopener';
+      row.appendChild(a);
+      var c = h('button', null, 'Link');
+      c.title = 'Copy the download link';
+      c.addEventListener('click', function () { copyText(d.href); });
+      row.appendChild(c);
+    }
+    box.appendChild(row);
+  });
+}
+$('dlbtn').addEventListener('click', function (e) {
+  e.stopPropagation();
+  var box = $('dl');
+  var open = box.hidden;
+  closeMenus();
+  if (open) {
+    downloads.forEach(function (d) { d.unseen = false; });
+    renderDownloads();
+    positionPanel(box, $('dlbtn'));
+    box.hidden = false;
+  }
+});
+
+// ---------------------------------------------------------------- menu
+(function initMenu() {
+  var eng = $('mEngine');
+  Object.keys(ENGINES).forEach(function (k) { var o = h('option', null, ENGINES[k][0]); o.value = k; eng.appendChild(o); });
+  eng.value = settings.engine;
+  $('mQuality').value = settings.quality;
+  $('mHidpi').checked = settings.hidpi;
+  $('mSound').checked = settings.sound;
+  $('mVol').value = String(settings.volume);
+  $('mStats').checked = settings.stats;
+  $('stats').hidden = !settings.stats;
+})();
+function positionPanel(panel, btn) {
+  // panels live inside the page view, just under the toolbar
+  var r = btn.getBoundingClientRect(), vr = view.getBoundingClientRect();
+  panel.style.top = '6px';
+  panel.style.right = Math.max(6, Math.round(vr.right - r.right)) + 'px';
+}
+function closeMenus() { $('menu').hidden = true; $('dl').hidden = true; }
+$('menubtn').addEventListener('click', function (e) {
+  e.stopPropagation();
+  var open = $('menu').hidden;
+  closeMenus();
+  if (open) { positionPanel($('menu'), $('menubtn')); $('menu').hidden = false; }
+});
+document.addEventListener('pointerdown', function (e) {
+  var t = e.target;
+  if (!$('menu').hidden && !$('menu').contains(t) && !$('menubtn').contains(t)) $('menu').hidden = true;
+  if (!$('dl').hidden && !$('dl').contains(t) && !$('dlbtn').contains(t)) $('dl').hidden = true;
+}, true);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && (!$('menu').hidden || !$('dl').hidden)) { closeMenus(); refocus(); } });
+$('mQuality').addEventListener('change', function () { saveSetting('quality', this.value); send({ t: 'quality', q: settings.quality }); });
+$('mHidpi').addEventListener('change', function () { saveSetting('hidpi', this.checked); sendResize(false); });
+$('mSound').addEventListener('change', function () {
+  saveSetting('sound', this.checked);
+  if (settings.sound) audioUnlock(); else audioStop();
+  send({ t: 'audio', fmt: audioFormat() });
+});
+$('mVol').addEventListener('input', function () { saveSetting('volume', parseFloat(this.value)); if (audio.gain) audio.gain.gain.value = settings.volume; });
+$('mEngine').addEventListener('change', function () { saveSetting('engine', this.value); });
+$('mStats').addEventListener('change', function () { saveSetting('stats', this.checked); $('stats').hidden = !settings.stats; });
+$('menu').addEventListener('click', function (e) {
+  if (e.target.closest && e.target.closest('button.mi')) setTimeout(refocus, 0);
+});
+$('mPaste').addEventListener('click', function () { closeMenus(); pasteDialog(); });
+$('mCopySel').addEventListener('click', function () { closeMenus(); send({ t: 'copysel' }); });
+$('mCopyUrl').addEventListener('click', function () { closeMenus(); var t = curTab(); if (t && t.url) copyText(t.url); });
+$('mNewTab').addEventListener('click', function () { closeMenus(); send({ t: 'newtab' }); });
+$('hardreload').addEventListener('click', function () { closeMenus(); send({ t: 'reload', hard: true }); });
+$('mFull').addEventListener('click', function () { closeMenus(); toggleFullscreen(); });
+$('mPop').addEventListener('click', function () { closeMenus(); popOut(); });
+// On your own site: a link that opens this page already signed in, for a phone
+// or another computer (send it to yourself privately; it contains the key).
+$('mLink').addEventListener('click', function () {
+  closeMenus();
+  if (!creds.key) return;
+  var link = location.origin + location.pathname + location.search + '#k=' + creds.key;
+  var ok = function () { toast('One-click link copied. Open it once on your other device and it signs in there. Keep it private: it contains your password.', { ms: 9000 }); };
+  var fallback = function () { if (execCopy(link)) ok(); else manualCopy(link); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(ok, fallback);
+  else fallback();
+});
+$('mServer').addEventListener('click', function () {
+  closeMenus();
+  manualClose = true;
+  clearTimeout(reconnectTimer);
+  if (ws) { try { ws.close(); } catch (e) { /* ignore */ } }
+  $('fServerWrap').dataset.show = '1';
+  showForm('');
+});
+
+function pasteDialog() {
+  var send2 = function (text) { if (text) send({ t: 'paste', text: text }); };
+  var ta = h('textarea', 'marea');
+  ta.placeholder = 'Paste or type text here';
+  openModal({
+    title: 'Paste text into the page',
+    body: [h('div', 'hint', 'The text goes where the cursor is in the page.'), ta],
+    buttons: [{ label: 'Cancel', ok: false }, { label: 'Send', ok: true, primary: true }],
+    focus: ta,
+    onOk: function () { send2(ta.value); },
+  });
+  if (navigator.clipboard && navigator.clipboard.readText && !isTouch) {
+    navigator.clipboard.readText().then(function (t) { if (t && !ta.value) ta.value = t; }, noop);
+  }
+}
+
+function toggleFullscreen() {
+  var d = document, el = d.documentElement;
+  if (d.fullscreenElement || d.webkitFullscreenElement) {
+    (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    return;
+  }
+  var req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) { toast('Full screen isn\u2019t available here. Try \u201cOpen in a new window\u201d.'); return; }
+  try {
+    var p = req.call(el, { navigationUI: 'hide' });
+    var after = function () {
+      // In full screen, keys like Ctrl+W and Ctrl+T can go to the remote browser.
+      if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(noop);
+    };
+    if (p && p.then) p.then(after, function () { toast('Full screen was blocked here. Try \u201cOpen in a new window\u201d.'); });
+    else after();
+  } catch (e) { toast('Full screen was blocked here. Try \u201cOpen in a new window\u201d.'); }
+}
+
+function popOut() {
+  var lit = function (v) { return JSON.stringify(String(v)).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029'); };
+  var html = SOURCE
+    .replace(/^var VB_SERVER = .*;$/m, function () { return 'var VB_SERVER = ' + lit(creds.server) + ';'; })
+    .replace(/^var VB_KEY = .*;$/m, function () { return 'var VB_KEY = ' + lit(creds.key) + ';'; })
+    .replace(' data-vb-served="1"', '');
+  var w = null;
+  try {
+    var u = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    w = window.open(u, '_blank');
+    setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+  } catch (e) { w = null; }
+  if (!w) toast('The new window was blocked. Allow pop-ups for this site and try again.');
+}
+
+// ---------------------------------------------------------------- audio
+var audio = { ctx: null, gain: null, next: 0, dec: null, ts: 0, hinted: false, decOut: 0, decErr: 0 };
+// The stream carries bare Opus packets; WebKit only decodes them when given
+// the standard Opus header (stereo, 48 kHz) as the decoder's description.
+function opusConfig() {
+  var h = new Uint8Array(19);
+  h.set([79, 112, 117, 115, 72, 101, 97, 100], 0); // "OpusHead"
+  var dv = new DataView(h.buffer);
+  h[8] = 1; // version
+  h[9] = 2; // channels
+  dv.setUint16(10, 312, true); // pre-skip
+  dv.setUint32(12, 48000, true); // input sample rate
+  dv.setInt16(16, 0, true); // output gain
+  h[18] = 0; // channel mapping family
+  return { codec: 'opus', sampleRate: 48000, numberOfChannels: 2, description: h };
+}
+function checkOpus() {
+  if (opusOk !== null) return Promise.resolve(opusOk);
+  if (typeof window.AudioDecoder !== 'function' || typeof window.EncodedAudioChunk !== 'function') { opusOk = false; return Promise.resolve(false); }
+  var p;
+  try { p = AudioDecoder.isConfigSupported(opusConfig()); } catch (e) { opusOk = false; return Promise.resolve(false); }
+  return Promise.race([p.then(function (r) { return !!(r && r.supported); }, function () { return false; }), sleep(1500).then(function () { return false; })])
+    .then(function (ok) { opusOk = ok; return ok; });
+}
+function audioFormat() {
+  if (!settings.sound) return 'none';
+  if (!(window.AudioContext || window.webkitAudioContext)) return 'none';
+  return opusOk ? 'opus' : 'pcm';
+}
+function audioUnlock() {
+  if (!settings.sound) return;
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!audio.ctx) {
+    try { audio.ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { try { audio.ctx = new AC(); } catch (x) { return; } }
+    audio.gain = audio.ctx.createGain();
+    audio.gain.gain.value = settings.volume;
+    audio.gain.connect(audio.ctx.destination);
+  }
+  if (audio.ctx.state !== 'running') audio.ctx.resume().catch(noop);
+}
+function audioStop() {
+  if (audio.dec) { try { audio.dec.close(); } catch (e) { /* ignore */ } audio.dec = null; }
+  audio.next = 0;
+  audio.decOut = 0;
+  audio.decErr = 0;
+}
+function onDecodeError() {
+  audio.dec = null;
+  audio.decErr++;
+  // Opus claimed to work but doesn't: switch this browser to the plain PCM stream.
+  if (audio.decOut === 0 && audio.decErr >= 3 && opusOk) {
+    opusOk = false;
+    send({ t: 'audio', fmt: audioFormat() });
+  }
+}
+function onAudio(buf) {
+  stat.abytes += buf.byteLength;
+  if (!settings.sound) return;
+  if (!audio.ctx || audio.ctx.state !== 'running') {
+    if (!audio.hinted && ready) { audio.hinted = true; toast('The page is playing sound \u2014 click or tap the page to hear it.'); }
+    return;
+  }
+  var fmt = new Uint8Array(buf, 1, 1)[0];
+  var data = new Uint8Array(buf, 2);
+  if (fmt === 1) {
+    if (!audio.dec) {
+      try {
+        audio.dec = new AudioDecoder({ output: onAudioData, error: onDecodeError });
+        audio.dec.configure(opusConfig());
+      } catch (e) { audio.dec = null; return; }
+    }
+    try {
+      audio.dec.decode(new EncodedAudioChunk({ type: 'key', timestamp: audio.ts, data: data }));
+      audio.ts += 20000;
+    } catch (e) { audioStop(); }
+  } else if (fmt === 2) {
+    var n = data.byteLength >> 1;
+    if (!n) return;
+    var dv = new DataView(buf, 2, n * 2);
+    var ab = audio.ctx.createBuffer(1, n, 24000);
+    var ch = ab.getChannelData(0);
+    for (var i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+    schedule(ab);
+  }
+}
+function onAudioData(ad) {
+  audio.decOut++;
+  try {
+    if (!audio.ctx) return;
+    var n = ad.numberOfFrames, chs = ad.numberOfChannels;
+    var ab = audio.ctx.createBuffer(chs, n, ad.sampleRate);
+    for (var c = 0; c < chs; c++) {
+      var arr = new Float32Array(n);
+      ad.copyTo(arr, { planeIndex: c, format: 'f32-planar' });
+      ab.copyToChannel(arr, c);
+    }
+    schedule(ab);
+  } catch (e) { /* ignore a bad packet */ } finally { ad.close(); }
+}
+function schedule(ab) {
+  var ctx = audio.ctx, now = ctx.currentTime;
+  if (audio.next < now + 0.005) audio.next = now + 0.08; // ran dry: rebuffer a little
+  else if (audio.next > now + 0.4) return; // too far behind: drop to keep latency low
+  var src = ctx.createBufferSource();
+  src.buffer = ab;
+  src.connect(audio.gain);
+  src.start(audio.next);
+  audio.next += ab.duration;
+}
+
+// ---------------------------------------------------------------- misc
+view.addEventListener('scroll', function () { if (view.scrollTop || view.scrollLeft) { view.scrollTop = 0; view.scrollLeft = 0; } });
+window.addEventListener('scroll', function () { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); });
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'hidden') lastRx = performance.now(); // timers were throttled while hidden
+  if (authed) send({ t: 'pause', on: document.visibilityState === 'hidden' });
+});
+var lastGestureAt = 0;
+['pointerdown', 'keydown'].forEach(function (ev) {
+  document.addEventListener(ev, function () { lastGestureAt = performance.now(); audioUnlock(); }, true);
+});
+// Dropping a file must not open it in place of this page. When the page asked
+// for a file, a dropped one answers that request. (Text and links still drop
+// normally, e.g. into the address bar.)
+function hasFiles(e) {
+  var types = e.dataTransfer && e.dataTransfer.types;
+  return !!types && Array.prototype.indexOf.call(types, 'Files') >= 0;
+}
+document.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener('drop', function (e) {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  var files = e.dataTransfer.files ? Array.prototype.slice.call(e.dataTransfer.files) : [];
+  if (!files.length) return;
+  if (modal && modal.o.chooserId) {
+    var o = modal.o;
+    o.markStarted();
+    modal.finish(null);
+    uploadFiles(o.chooserId, o.multiple ? files : files.slice(0, 1));
+    return;
+  }
+  toast('To send a file to the page, use its upload button.');
+});
+function closeTransient() {
+  if (modal && (modal.o.dialogId || modal.o.transient)) modal.finish(null);
+  $('kbhint').hidden = true;
+}
+setInterval(function () {
+  if (!settings.stats) { stat.frames = stat.bytes = stat.abytes = stat.drawn = 0; return; }
+  var q = settings.quality;
+  $('stats').textContent = (ready ? stat.drawn + ' fps' : 'offline') + '  ' + Math.round((stat.bytes + stat.abytes) * 8 / 1000) + ' kbit/s\n' +
+    'ping ' + stat.rtt + ' ms  ' + (canvas.width ? canvas.width + '\u00d7' + canvas.height : '') + '  q:' + q;
+  stat.frames = stat.bytes = stat.abytes = stat.drawn = 0;
+}, 1000);
+
+if (window.visualViewport) {
+  // iOS doesn't shrink the page for its on-screen keyboard; fit the app to
+  // the visible area so the remote page is resized instead of covered.
+  var vv = window.visualViewport, appEl = $('app');
+  var fitApp = function () {
+    var vh = Math.round(vv.height), top = Math.round(vv.offsetTop);
+    if (Math.abs(vh - window.innerHeight) < 2 && !top) { appEl.style.top = ''; appEl.style.height = ''; return; }
+    appEl.style.top = top + 'px';
+    appEl.style.height = vh + 'px';
+  };
+  vv.addEventListener('resize', fitApp);
+  vv.addEventListener('scroll', fitApp);
+}
+
+// ---------------------------------------------------------------- start
+function start() {
+  if (creds.server && creds.key) connectNow();
+  else showForm('');
+}
+start();
+})();
+</script>
+</body>
+</html>
