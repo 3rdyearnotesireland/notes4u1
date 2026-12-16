@@ -300,6 +300,20 @@ body.resizing{cursor:ns-resize}
 .loadwrap{display:grid;place-items:center;gap:14px;color:var(--text-2)}
 .loadwrap .spin{width:22px;height:22px;border-width:2.5px}
 #mbar{display:none}
+/* sign-in windows a site opens ("Continue with Google"…), run inside Orbit */
+#popups{position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(9,12,18,.5)}
+#popups.on{display:flex}
+.pop{position:absolute;display:flex;flex-direction:column;width:min(480px,calc(100% - 36px));height:min(700px,calc(100% - 36px));border-radius:14px;overflow:hidden;background:var(--solid);border:1px solid var(--line-2);box-shadow:var(--wshadow);animation:rise .18s ease both}
+.pop[hidden]{display:none}
+.pophead{flex:none;display:flex;align-items:center;gap:8px;height:44px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+.pophead .lead{margin:0}
+.pophead .host{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13.5px}
+.pophead .tag{flex:none;color:var(--text-3);font-size:12px}
+.pop iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}
+body.phone #popups{padding:0;background:none}
+body.phone .pop{inset:0;width:100%;height:100%;border-radius:0;border:0;box-shadow:none}
+body.phone .pophead{height:50px}
+body.phone .pophead .tag{display:none}
 
 /* ---------------- apps ---------------- */
 .apptools{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;background:var(--wbg);border-bottom:1px solid var(--line)}
@@ -560,6 +574,7 @@ body.phone .acols{grid-template-columns:minmax(0,1fr)}
           <div class="tiles" id="tiles"></div>
           <div class="ntpfoot" id="ntpfoot"></div>
         </div>
+        <div id="popups" role="presentation"></div>
         <div id="tabfail" class="overlay" hidden></div>
         <div id="notice" class="overlay" hidden></div>
       </section>
@@ -883,6 +898,7 @@ function esend(m) { if (engine.ready && engine.frame?.contentWindow) engine.fram
 function mountEngine() {
   engine.ready = false;
   engine.failed = "";
+  closePopups();
   if (engine.frame) engine.frame.remove();
   for (const t of tabs) t.live = false;
   const f = document.createElement("iframe");
@@ -941,6 +957,7 @@ addEventListener("message", (e) => {
       t.loading = !!m.loading; t.back = !!m.back; t.fwd = !!m.fwd; t.fail = m.fail || "";
       render();
       if (hostOf(t.url) !== before) pingSoon();
+      hookSoon();
       break;
     }
     case "icon":
@@ -975,6 +992,203 @@ addEventListener("message", (e) => {
     case "jsresult": toast(m.ok ? `Ran “${jsName || "bookmarklet"}”` : `“${jsName || "Bookmarklet"}” didn’t run: ${m.msg || "error"}`); break;
   }
 });
+
+// ============================================================ sign-in windows
+// "Continue with Google" (or Apple, Microsoft, NVIDIA…) usually opens a pop-up with window.open,
+// and the sign-in only finishes if that pop-up can hand the result back to the page that opened it.
+// A real pop-up window leaves Orbit: the server sends it to a fresh copy of Orbit, so the result
+// never comes back, the sign-in cookies land in the wrong place, and an Orbit added to the home
+// screen gets replaced by that copy, which looks like a crash. So Orbit opens them itself, as a
+// sign-in window over the page, wired up like a real pop-up: same cookies, window.opener pointing
+// at the page, and it closes when the site closes it. This needs Orbit to be on the server's own
+// address, the only place it can reach into the pages to catch window.open.
+const SJCLIENT = Symbol.for("scramjet client global");
+const POPUPS = DIRECT;
+const popups = [];          // { id, name, owner, opener, el, frame, timer, host }
+const ourOpens = new WeakSet();
+let popSeq = 0, popZ = 1;
+const popEl = $("#popups");
+// Sign-in pages, for window.open calls that don't look like a pop-up otherwise.
+const SIGNIN_URL = /^https?:\/\/([^/?#]*\.)?(accounts\.google\.[a-z.]+|appleid\.apple\.com|login\.microsoftonline\.com|login\.live\.com|account\.live\.com|facebook\.com|github\.com|discord\.com|id\.twitch\.tv|x\.com|twitter\.com|accounts\.spotify\.com|nvidia\.com|nvgs\.nvidia\.com|steamcommunity\.com|login\.yahoo\.com|auth0\.com|okta\.com|clerk\.[a-z.]+)(\/|$|\?)|\/(o\/)?(oauth2?|authorize|auth|login|signin|sign-in|sso|openid|connect)(\/|\?|$)/i;
+
+// Catch window.open in every page Orbit's engine is showing (and in sign-in windows themselves).
+function hookPages() {
+  if (!POPUPS || !started || !engine.frame) return;
+  const seen = new Set();
+  const visit = (w, depth) => {
+    if (!w || depth > 10 || seen.has(w)) return;
+    seen.add(w);
+    let n = 0;
+    try { n = w.length; if (SJCLIENT in w) hookWindow(w); } catch { return; } // another origin: not ours to touch
+    for (let i = 0; i < n; i++) { let c = null; try { c = w[i]; } catch {} visit(c, depth + 1); }
+  };
+  try { visit(engine.frame.contentWindow, 0); } catch {}
+  for (const p of popups) { try { visit(p.frame.contentWindow, 0); } catch {} }
+}
+function hookWindow(w) {
+  const cur = w.open;
+  if (typeof cur !== "function" || ourOpens.has(cur)) return;
+  // A Proxy keeps window.open looking native to the page, the way the proxy's own hook does.
+  const open = new Proxy(cur, { apply: (target, self, args) => pageOpened(w, target, self == null ? w : self, args) });
+  ourOpens.add(open);
+  try { w.open = open; } catch { return; }
+  // a tap inside the page: look for new frames (a "Sign in with Google" button lives in its own) before the click lands
+  try { w.addEventListener("pointerdown", hookPages, { capture: true, passive: true }); } catch {}
+}
+function pageResolve(w, href) {
+  if (!href) return "";
+  try {
+    const c = w[SJCLIENT];
+    const base = c && (c.meta?.base || c.url);
+    return new URL(href, base ? String(base.href || base) : undefined).href;
+  } catch { try { return new URL(href).href; } catch { return ""; } }
+}
+function pageOpened(w, nativeOpen, self, args) {
+  const pass = () => Reflect.apply(nativeOpen, self, args);
+  try {
+    const href = args[0] == null ? "" : String(args[0]);
+    const name = args[1] == null ? "" : String(args[1]);
+    const feats = args[2] == null ? "" : String(args[2]);
+    const key = name.toLowerCase();
+    // the page navigating itself, its top or its parent: not a new window
+    if (key === "_self" || key === "_top" || key === "_parent" || key === "_unfencedtop") return pass();
+    const blank = href === "" || href === "about:blank";
+    const url = blank ? "" : pageResolve(w, href);
+    // mailto:, javascript: and friends are the browser's to handle
+    if (!blank && !/^https?:/i.test(url)) return pass();
+    const named = key !== "" && key !== "_blank";
+    const reuse = named ? popups.find((p) => p.name === name) : null;
+    if (!reuse && named && namedFrameExists(name)) return pass(); // a frame on the page with that name
+    const noopener = /(^|[\s,])no(opener|referrer)(\s*=\s*(yes|1|true))?\s*($|,)/i.test(feats);
+    const popupish = reuse || blank || named || /(^|[\s,])(width|height|popup|left|top|screenx|screeny)\s*=/i.test(feats) || SIGNIN_URL.test(url);
+    if (noopener || !popupish) {
+      // an ordinary "open in a new tab": give it an Orbit tab
+      const owner = activeId;
+      openApp("browser", { focus: false });
+      const t = newTab(url, { focus: false });
+      t.opener = owner || "";
+      return null;
+    }
+    return openSignIn(w, nativeOpen, self, href, feats, reuse || makePopup(named ? name : ""));
+  } catch (err) {
+    console.warn("Orbit: sign-in window failed, using the browser's", err);
+    return pass();
+  }
+}
+function namedFrameExists(name) {
+  let found = false;
+  const visit = (w, depth) => {
+    if (found || !w || depth > 10) return;
+    let n = 0;
+    try { n = w.length; if (depth > 0 && w.name === name) { found = true; return; } } catch { return; }
+    for (let i = 0; i < n; i++) { let c = null; try { c = w[i]; } catch {} visit(c, depth + 1); }
+  };
+  try { visit(engine.frame.contentWindow, 0); } catch {}
+  return found;
+}
+
+function makePopup(name) {
+  const id = "p" + ++popSeq;
+  const el = document.createElement("section");
+  el.className = "pop solid";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Sign-in window");
+  el.innerHTML = `<header class="pophead"><span class="lead" data-k="spin"><span class="spin"></span></span><span class="host">Signing in…</span><span class="tag">Sign-in window</span><button class="ib" type="button" data-pclose aria-label="Close sign-in window" title="Close">${icon("x")}</button></header>`;
+  const frame = document.createElement("iframe");
+  // An unnamed pop-up's name reads as "" to the page natively; this is the proxy's own format for
+  // names it makes up, which it hides the same way.
+  frame.name = name || "scramjet-frame-" + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => (b % 36).toString(36)).join("");
+  frame.title = "Sign-in window";
+  frame.allow = ALLOW;
+  el.appendChild(frame);
+  const p = { id, name: name || frame.name, owner: activeId, opener: null, el, frame, timer: 0, host: "" };
+  el.querySelector("[data-pclose]").addEventListener("click", () => closePopup(p));
+  popEl.appendChild(el);
+  popups.push(p);
+  frame.addEventListener("load", () => { armPopup(p); popupHost(p); });
+  return p;
+}
+function openSignIn(w, nativeOpen, self, href, feats, p) {
+  p.opener = w;
+  p.owner = activeId || p.owner;
+  armPopup(p);
+  // Let the proxy's own window.open fill in the address, aimed at our window by its name. Being
+  // the first page in that frame, it keeps the window.opener set above.
+  let res = null;
+  try { res = Reflect.apply(nativeOpen, self, [href, p.frame.name, feats]); } catch {}
+  let win = null;
+  try { win = p.frame.contentWindow; } catch {}
+  if (res !== win) {
+    // something else took the call (an engine that handles window.open itself): step aside
+    closePopup(p);
+    return res;
+  }
+  showPopup(p);
+  clearInterval(p.timer);
+  // every new page in the window gets window.opener (and window.close) before its own scripts run;
+  // the address in the header can take its time
+  let ticks = 0;
+  p.timer = setInterval(() => { armPopup(p); if (++ticks % 25 === 0) popupHost(p); }, 8);
+  return res;
+}
+// window.opener, window.close and window.focus, for whatever page the sign-in window shows now
+function armPopup(p) {
+  let w;
+  try { w = p.frame.contentWindow; } catch { return; }
+  if (!w) return;
+  try {
+    if (w.__orbitPopup === p.id) return;
+    Object.defineProperty(w, "__orbitPopup", { value: p.id, configurable: true });
+    if (p.opener) {
+      // the standard way to give a window an opener; Safari and Chrome both take it
+      try { w.opener = p.opener; } catch {}
+      if (w.opener !== p.opener) Object.defineProperty(w, "opener", { value: p.opener, writable: true, configurable: true, enumerable: true });
+    }
+    w.close = new Proxy(w.close, { apply: () => { setTimeout(() => closePopup(p), 0); } });
+    w.focus = new Proxy(w.focus, { apply: () => showPopup(p) });
+    for (const ev of ["pointerdown", "keydown", "touchstart"]) w.addEventListener(ev, used, { capture: true, passive: true });
+  } catch {}
+}
+function popupHost(p) {
+  let host = "", url = "";
+  try { const c = p.frame.contentWindow[SJCLIENT]; const u = c && c.url; if (u && /^https?:/.test(u.href)) { host = u.hostname; url = u.href; } } catch {}
+  if (host + url.slice(0, 6) === p.host) return;
+  p.host = host + url.slice(0, 6);
+  p.el.querySelector(".host").textContent = host || "Signing in…";
+  // the same padlock (or not) the address bar shows; a spinner until there's a page
+  const lead = p.el.querySelector(".lead");
+  if (url) setLead(lead, { url });
+  else if (lead.dataset.k !== "spin") { lead.dataset.k = "spin"; lead.className = "lead"; lead.innerHTML = '<span class="spin"></span>'; }
+}
+function showPopup(p) {
+  if (!popups.includes(p)) return;
+  // a pop-up belongs to the tab that opened it
+  if (p.owner && p.owner !== activeId && tabs.some((t) => t.id === p.owner)) selectTab(p.owner);
+  popups.splice(popups.indexOf(p), 1);
+  popups.push(p);
+  // to the front by stacking order: moving an iframe in the page would throw away what it's showing
+  p.el.style.zIndex = String(++popZ);
+  drawPopups();
+  armBack(); // the phone's back gesture closes it
+  requestAnimationFrame(() => { try { p.frame.focus(); } catch {} });
+}
+function closePopup(p) {
+  const i = popups.indexOf(p);
+  if (i < 0) return;
+  popups.splice(i, 1);
+  clearInterval(p.timer);
+  p.el.remove();
+  drawPopups();
+}
+function closePopups(owner) { for (const p of popups.slice()) if (!owner || p.owner === owner) closePopup(p); }
+function drawPopups() {
+  let any = false;
+  for (const p of popups) { const on = p.owner === activeId; p.el.hidden = !on; if (on) any = true; }
+  popEl.classList.toggle("on", any);
+}
+const hookSoon = debounce(hookPages, 60);
+setInterval(hookPages, 400);
+const topPopup = () => { for (let i = popups.length - 1; i >= 0; i--) if (popups[i].owner === activeId) return popups[i]; return null; };
 
 // ============================================================ tabs
 let tabSeq = 0;
@@ -1028,6 +1242,7 @@ function closeTab(id, fromEngine = false) {
   const i = tabs.findIndex((x) => x.id === id);
   if (i < 0) return;
   const [t] = tabs.splice(i, 1);
+  closePopups(id);
   if (t.url && !idle) { closedTabs.push({ url: t.url, title: t.title, index: i }); if (closedTabs.length > 25) closedTabs.shift(); }
   if (!fromEngine && t.live) esend({ t: "close", id });
   if (!tabs.length) {
@@ -1142,6 +1357,7 @@ function draw() {
   drawBookmarks();
   drawMbar();
   drawTaskbar();
+  drawPopups();
   if (!switcher.hidden) drawSwitcher();
   const a = activeTab();
   document.title = browserVisible() && a?.url ? `${a.title || hostOf(a.url) || "Loading"} – ${APP.name}` : APP.name;
@@ -2152,6 +2368,7 @@ function shutBrowser() {
 function closeBrowser(force = false) {
   const n = tabs.filter((t) => t.url).length;
   if (!force && n > 1) return confirmBox(`Close ${n} tabs?`, "Closing the browser closes all of its tabs.", "Close all", () => closeBrowser(true));
+  closePopups();
   for (const t of tabs) {
     if (t.live) esend({ t: "close", id: t.id });
     if (t.url && !idle) closedTabs.push({ url: t.url, title: t.title, index: 0 });
@@ -2257,7 +2474,7 @@ function mountSettings(body) {
       <div class="sec"><h4>Look</h4><div class="opts">${Object.entries(WALLS).map(([k, v]) => `<div><button class="swatch${settings.wall === k ? " on" : ""}" type="button" data-wall="${k}" style="--wall:${getWall(k)}" aria-label="${esc(v)}"></button><span class="sw-label">${esc(v)}</span></div>`).join("")}</div>
         <div style="margin-top:12px">${sw("glass", "Glass effects", "Turn off on slow devices.")}${sw("bar", "Bookmarks bar")}</div></div>
       <div class="sec"><h4>Connection</h4><div class="opts">${opt("transport", "libcurl", "Libcurl (default)", settings.transport)}${opt("transport", "epoxy", "Epoxy", settings.transport)}</div><p style="margin:8px 0 0;font-size:12px;color:var(--text-3)">If a site won’t load, try the other one.</p></div>
-      <div class="sec"><h4>Signing in to sites</h4><p>A sign-in link a site emails you (“Continue with email”) opens in your normal browser if you tap it, and signs in there, not here. Copy the link instead and paste it into Orbit’s address bar.</p>${EMBEDDED ? `<p>This copy of Orbit isn’t on the Orbit server’s own address, so sign-in windows that sites open (“Continue with Google”, Apple, Microsoft) can’t finish here. Orbit’s own page doesn’t have that problem.</p><button class="btn ghost small" type="button" data-act="own">${icon("external")}Open in Orbit’s own tab</button>` : ""}</div>
+      <div class="sec"><h4>Signing in to sites</h4>${POPUPS ? "<p>Sign-in windows that sites open (“Continue with Google”, Apple, Microsoft…) open inside Orbit, over the page that asked for them, so the sign-in comes back to it.</p>" : ""}<p>A sign-in link a site emails you (“Continue with email”) opens in your normal browser if you tap it, and signs in there, not here. Copy the link instead and paste it into Orbit’s address bar.</p>${!DIRECT ? `<p>This copy of Orbit isn’t on the Orbit server’s own address, so sign-in windows that sites open can’t finish here, and sites may say cookies are off. Orbit’s own page doesn’t have those problems.</p>` : FRAMED ? `<p>Orbit is running inside another site’s page right now, so your browser may keep its cookies apart or block them. If a site says cookies are off, open Orbit in its own tab.</p>` : ""}${EMBEDDED ? `<button class="btn ghost small" type="button" data-act="own">${icon("external")}Open in Orbit’s own tab</button>` : ""}</div>
       <div class="sec"><h4>Privacy</h4><p>Orbit keeps your sign-ins to sites, your bookmarks and settings on this device. History only lasts while you use Orbit. While you use it, the owner can see that you’re online and which sites are open, never what’s on them. Nothing is logged.</p><div class="opts"><button class="btn ghost small" type="button" data-act="clear"${engine.ready ? "" : " disabled"}>Clear cookies and site data</button><button class="btn ghost small" type="button" data-act="lock">Lock on this device</button></div></div>
       <div class="sec"><h4>Owner</h4>${isAdmin ? `<p>This device is signed in as the owner.</p><button class="btn small" type="button" data-act="admin">${icon("shield")}Open Admin</button>` : `<p>Run this Orbit? Sign in with the owner password to see who’s online.</p><button class="btn ghost small" type="button" data-act="owner">${icon("shield")}Owner sign-in</button>`}</div>
     </div>`;
@@ -2778,6 +2995,8 @@ function handleBack() {
   if (!searchEl.hidden) { closeSearch(); return true; }
   if (!switcher.hidden) { switcher.hidden = true; return true; }
   if (!startEl.hidden) { closeStart(); return true; }
+  const pop = browserVisible() ? topPopup() : null;
+  if (pop) { closePopup(pop); return true; }
   const top = topWin();
   if (!top) return false;
   if (top.app === "browser") {
@@ -2817,6 +3036,7 @@ addEventListener("keydown", (e) => {
     else if (!searchEl.hidden) closeSearch();
     else if (!switcher.hidden) switcher.hidden = true;
     else if (!startEl.hidden) closeStart();
+    else if (browserVisible() && topPopup()) closePopup(topPopup());
     return;
   }
   let cmd = null;
@@ -2977,6 +3197,7 @@ function lockOut(msg) {
 function teardown() {
   bye();
   started = false;
+  closePopups();
   stopAdmin();
   clearTimeout(pingTimer);
   if (engine.frame) { engine.frame.remove(); engine.frame = null; }
