@@ -614,7 +614,17 @@ const APP = { name: "Orbit", version: "2.0.0" };
 const BACKEND = (() => { const b = "https://web.162-19-26-30.sslip.io"; return /^https?:\/\//.test(b) ? b.replace(/\/+$/, "") : location.origin; })();
 const BACKEND_ORIGIN = new URL(BACKEND).origin;
 const DIRECT = location.origin === BACKEND_ORIGIN;
-const ALLOW = "fullscreen *; autoplay *; clipboard-read *; clipboard-write *; encrypted-media *; picture-in-picture *; web-share *; camera *; microphone *; display-capture *; geolocation *; screen-wake-lock *; gamepad *; midi *";
+// This copy of Orbit is "embedded" when it isn't the server's own page: it's hosted somewhere
+// else, or it sits inside another site's frame. The browser then keeps the server's storage for
+// this page apart from its storage everywhere else, so a sign-in window a site opens ("Continue
+// with Google", Apple, Microsoft…) loads outside Orbit's engine and can't finish.
+const FRAMED = (() => { try { return window.top !== window.self; } catch { return true; } })();
+const EMBEDDED = !DIRECT || FRAMED;
+// identity-credentials-get is the browser's built-in "Sign in with Google" prompt (FedCM). It can't
+// work through a proxy: the browser asks Google on behalf of this server's address, not the site's,
+// and Google refuses, so the prompt shows up and then fails. With it off, sites fall back to their
+// normal sign-in window, which does go through Orbit.
+const ALLOW = "fullscreen *; autoplay *; clipboard-read *; clipboard-write *; encrypted-media *; picture-in-picture *; web-share *; camera *; microphone *; display-capture *; geolocation *; screen-wake-lock *; gamepad *; midi *; identity-credentials-get 'none'";
 // No use for this long: you leave the online list and this visit's history is wiped.
 const IDLE_MS = 3 * 60 * 1000;
 
@@ -718,6 +728,7 @@ const P = {
   signout: '<path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14"/><path d="M10 8l-4 4 4 4M6 12h9"/>',
   tag: '<path d="M4 12.6V5.2c0-.7.5-1.2 1.2-1.2h7.4l7.4 7.4-8.6 8.6z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
   image: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/>',
+  external: '<path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
 };
 const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`;
 const dotsIcon = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none">${P.dots}</svg>`;
@@ -917,12 +928,13 @@ addEventListener("message", (e) => {
     case "fail":
       engine.failed = m.code || "init";
       clearTimeout(engine.timer);
-      showNotice(m.code === "storage" && !DIRECT ? "storage" : "failed", m.msg);
+      showNotice(m.code === "storage" && EMBEDDED ? "storage" : "failed", m.msg);
       break;
     case "state": {
       if (!t) break;
       const before = hostOf(t.url);
       if (m.url && m.url !== t.url) { t.url = m.url; t.icon = siteIcon(m.url); }
+      if (m.url) t.pending = false;
       if (m.title) t.title = m.title; else if (m.url !== t.lastUrl) t.title = "";
       if (m.url && !idle) addVisit(m.url, t.title);
       t.lastUrl = m.url;
@@ -935,12 +947,19 @@ addEventListener("message", (e) => {
       if (t && m.icon) { t.icon = m.icon; rememberIcon(m.url || t.url, m.icon); render(); }
       break;
     case "created": {
+      // A window a page opened: a sign-in pop-up ("Continue with Google"), a link to a new tab…
       if (tabs.some((x) => x.id === m.id)) break;
       const nt = mkTab(m.id, m.url || "");
       nt.live = true; nt.loading = !!m.url;
       const at = tabs.findIndex((x) => x.id === m.opener);
+      // Remember who opened it, so closing it (or it closing itself once you've signed in) goes
+      // back to that page. Until it has an address it's a page that's loading, not a new tab page.
+      nt.opener = at >= 0 ? m.opener : "";
+      nt.pending = !m.url;
       tabs.splice(at >= 0 ? at + 1 : tabs.length, 0, nt);
-      if (m.active) { activeId = nt.id; closeOverlays(); }
+      if (m.active) showCreated(nt);
+      // On phones the tab strip is hidden: say so, or a sign-in window opened behind the page is easy to miss.
+      else if (isPhone() && browserVisible()) toast("Opened in a new tab", { label: "Show", run: () => selectTab(nt.id) });
       render(); pingSoon();
       break;
     }
@@ -960,9 +979,22 @@ addEventListener("message", (e) => {
 // ============================================================ tabs
 let tabSeq = 0;
 function mkTab(id, url = "") {
-  return { id: id || "s" + Date.now().toString(36) + (++tabSeq), url, title: "", icon: url ? siteIcon(url) : "", loading: false, back: false, fwd: false, live: false, lastUrl: "", fail: "" };
+  return { id: id || "s" + Date.now().toString(36) + (++tabSeq), url, title: "", icon: url ? siteIcon(url) : "", loading: false, back: false, fwd: false, live: false, lastUrl: "", fail: "", opener: "", pending: false };
 }
 const activeTab = () => tabs.find((t) => t.id === activeId) || null;
+
+// Bring a window a page just opened to the front, with the keyboard in it, so you can type into
+// the sign-in form straight away. The engine is told too, in case it waits to be asked.
+function showCreated(t) {
+  activeId = t.id;
+  closeOverlays();
+  omniEditing = false;
+  if (document.activeElement === urlEl || document.activeElement === nq) document.activeElement.blur();
+  if (engine.ready) {
+    esend({ t: "select", id: t.id });
+    if (!isPhone()) esend({ t: "focus" });
+  }
+}
 
 function newTab(url = "", { background = false, index, focus = true } = {}) {
   const t = mkTab(null, url);
@@ -989,7 +1021,7 @@ function selectTab(id) {
   }
   omniEditing = false;
   render(); pingSoon();
-  if (!t.url) focusOmni(true);
+  if (!t.url && !t.pending) focusOmni(true);
 }
 
 function closeTab(id, fromEngine = false) {
@@ -1007,7 +1039,12 @@ function closeTab(id, fromEngine = false) {
     render(); pingSoon();
     return;
   }
-  if (activeId === id) selectTab((tabs[i] || tabs[i - 1]).id);
+  if (activeId === id) {
+    // A pop-up that closes (say, once "Continue with Google" is done) hands you back to the page
+    // that opened it, like other browsers do, not to whichever tab happens to sit next to it.
+    const back = t.opener ? tabs.find((x) => x.id === t.opener) : null;
+    selectTab((back || tabs[i] || tabs[i - 1]).id);
+  }
   render(); pingSoon();
 }
 
@@ -1130,14 +1167,15 @@ function drawTabs() {
     const on = t.id === activeId;
     el.classList.toggle("on", on);
     el.setAttribute("aria-selected", on ? "true" : "false");
-    const title = t.title || (t.url ? hostOf(t.url) || t.url : "New Tab");
+    const title = t.title || (t.url ? hostOf(t.url) || t.url : t.pending ? "Loading…" : "New Tab");
     el.title = t.url ? `${title}\n${displayUrl(t.url)}` : "New Tab";
     const ttl = el.children[1];
     if (ttl.textContent !== title) ttl.textContent = title;
-    const favKey = t.loading ? "spin" : t.icon ? "img:" + t.icon.length + t.icon.slice(-24) : t.url ? "globe" : "new";
+    const spin = t.loading || t.pending;
+    const favKey = spin ? "spin" : t.icon ? "img:" + t.icon.length + t.icon.slice(-24) : t.url ? "globe" : "new";
     if (el.dataset.fav !== favKey) {
       el.dataset.fav = favKey;
-      el.children[0].innerHTML = t.loading ? '<span class="spin"></span>' : t.icon ? `<img src="${esc(t.icon)}" alt="">` : t.url ? icon("globe") : icon("search");
+      el.children[0].innerHTML = spin ? '<span class="spin"></span>' : t.icon ? `<img src="${esc(t.icon)}" alt="">` : t.url ? icon("globe") : icon("search");
     }
     if (tabsEl.children[i] !== el) tabsEl.insertBefore(el, tabsEl.children[i] || null);
   });
@@ -1181,7 +1219,7 @@ function drawMbar() {
   $("#mback").disabled = !a?.back;
   $("#mcount").textContent = tabs.length > 99 ? ":)" : String(tabs.length);
   const tx = $("#mtx");
-  const text = a?.url ? hostOf(a.url) || displayUrl(a.url) : "Search or type address";
+  const text = a?.url ? hostOf(a.url) || displayUrl(a.url) : a?.pending ? "Loading…" : "Search or type address";
   if (tx.textContent !== text) tx.textContent = text;
   tx.classList.toggle("ph", !a?.url);
   setLead($("#mlead"), a);
@@ -1193,7 +1231,8 @@ function drawMbar() {
 
 function drawStage() {
   const a = activeTab();
-  const ntp = !a?.url;
+  // A pop-up that hasn't reported its address yet still shows its page, not the new tab page.
+  const ntp = !a?.url && !a?.pending;
   stage.classList.toggle("ntp", ntp);
   stage.classList.toggle("page", !ntp && engine.ready);
   if (ntp) drawNtp();
@@ -1269,7 +1308,7 @@ function showNotice(kind, detail = "") {
   if (kind === "loading") html = `<div class="loadwrap"><span class="spin"></span><span>Connecting to Orbit…</span></div>`;
   else if (kind === "storage") html = `<div class="ncard solid"><h2>Open Orbit in its own window</h2><p>This browser won’t let Orbit run inside this page. That happens in private or incognito windows, or when third-party cookies are blocked. Orbit’s own page works everywhere, and you won’t need the code again.</p><div class="row"><button class="btn" data-act="own">Open Orbit</button></div></div>`;
   else if (kind === "unreachable") html = `<div class="ncard solid"><h2>Can’t reach the Orbit server</h2><p>Check your internet connection. If it keeps happening, the server may be restarting. Try again in a moment.</p><div class="row"><button class="btn" data-act="retry">Try again</button></div></div>`;
-  else html = `<div class="ncard solid"><h2>Orbit couldn’t start</h2><p>${DIRECT ? "This browser may block what Orbit needs (some private windows do). A normal window usually works." : "Something stopped Orbit from starting."}</p>${detail ? `<code>${esc(detail)}</code>` : ""}<div class="row"><button class="btn" data-act="retry">Try again</button>${DIRECT ? "" : '<button class="btn ghost" data-act="own">Open Orbit’s own page</button>'}</div></div>`;
+  else html = `<div class="ncard solid"><h2>Orbit couldn’t start</h2><p>${!EMBEDDED ? "This browser may block what Orbit needs (some private windows do). A normal window usually works." : "Something stopped Orbit from starting."}</p>${detail ? `<code>${esc(detail)}</code>` : ""}<div class="row"><button class="btn" data-act="retry">Try again</button>${!EMBEDDED ? "" : '<button class="btn ghost" data-act="own">Open Orbit’s own page</button>'}</div></div>`;
   notice.innerHTML = html;
   notice.hidden = false;
   notice.dataset.kind = kind;
@@ -1278,8 +1317,22 @@ function hideNotice() { notice.hidden = true; notice.innerHTML = ""; }
 notice.addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (act === "retry") { hideNotice(); mountEngine(); }
-  if (act === "own") location.href = BACKEND + "/#t=" + encodeURIComponent(token);
+  if (act === "own") openOwnPage();
 });
+
+// Move to Orbit's own page on the server, keeping your access and the page you're on. There,
+// sign-in windows that sites open ("Continue with Google" and the like) load inside Orbit too.
+function openOwnPage() {
+  const a = activeTab();
+  // Both go after the #, which browsers never send to the server, so it still only ever sees site names.
+  const h = new URLSearchParams();
+  if (token) h.set("t", token);
+  if (a?.url && /^https?:/i.test(a.url)) h.set("goto", a.url);
+  const url = BACKEND + "/" + (h.toString() ? "#" + h : "");
+  // Inside another site's frame, going there in place would still be inside that frame.
+  if (FRAMED) { window.open(url, "_blank", "noopener"); toast("Orbit opened in a new tab"); return; }
+  location.href = url;
+}
 
 // ============================================================ suggestions
 const sug = { anchor: null, input: null, items: [], sel: -1, req: 0, remote: [], q: "", sheet: false };
@@ -1662,8 +1715,9 @@ function openMainMenu(anchor) {
     { label: "Bookmarks", ic: "bookmark", run: () => openApp("bookmarks") },
     { label: "History", ic: "clock", run: () => openApp("history") },
     { label: "Settings", ic: "sliders", run: () => openApp("settings") },
+    ...(EMBEDDED ? [{ label: "Open in Orbit’s own tab", ic: "external", run: openOwnPage }] : []),
     "-",
-    { label: "Close tab", ic: "x", disabled: !a?.url, run: () => a && closeTab(a.id) },
+    { label: "Close tab", ic: "x", disabled: !a?.url && !a?.pending, run: () => a && closeTab(a.id) },
   ]);
   openMenu(anchor, [
     { label: "New tab", ic: "plus", k: "Alt+T", run: () => newTab() },
@@ -1675,6 +1729,7 @@ function openMainMenu(anchor) {
     "-",
     { label: "Settings", ic: "sliders", run: () => openApp("settings") },
     { label: "Clear cookies and site data", ic: "sweep", disabled: !engine.ready, run: confirmClear },
+    ...(EMBEDDED ? [{ label: "Open in Orbit’s own tab", ic: "external", run: openOwnPage }] : []),
     "-",
     { label: "Lock Orbit on this device", ic: "power", run: confirmLock },
     { label: "About Orbit", ic: "info", run: () => openApp("about") },
@@ -2202,6 +2257,7 @@ function mountSettings(body) {
       <div class="sec"><h4>Look</h4><div class="opts">${Object.entries(WALLS).map(([k, v]) => `<div><button class="swatch${settings.wall === k ? " on" : ""}" type="button" data-wall="${k}" style="--wall:${getWall(k)}" aria-label="${esc(v)}"></button><span class="sw-label">${esc(v)}</span></div>`).join("")}</div>
         <div style="margin-top:12px">${sw("glass", "Glass effects", "Turn off on slow devices.")}${sw("bar", "Bookmarks bar")}</div></div>
       <div class="sec"><h4>Connection</h4><div class="opts">${opt("transport", "libcurl", "Libcurl (default)", settings.transport)}${opt("transport", "epoxy", "Epoxy", settings.transport)}</div><p style="margin:8px 0 0;font-size:12px;color:var(--text-3)">If a site won’t load, try the other one.</p></div>
+      <div class="sec"><h4>Signing in to sites</h4><p>A sign-in link a site emails you (“Continue with email”) opens in your normal browser if you tap it, and signs in there, not here. Copy the link instead and paste it into Orbit’s address bar.</p>${EMBEDDED ? `<p>This copy of Orbit isn’t on the Orbit server’s own address, so sign-in windows that sites open (“Continue with Google”, Apple, Microsoft) can’t finish here. Orbit’s own page doesn’t have that problem.</p><button class="btn ghost small" type="button" data-act="own">${icon("external")}Open in Orbit’s own tab</button>` : ""}</div>
       <div class="sec"><h4>Privacy</h4><p>Orbit keeps your sign-ins to sites, your bookmarks and settings on this device. History only lasts while you use Orbit. While you use it, the owner can see that you’re online and which sites are open, never what’s on them. Nothing is logged.</p><div class="opts"><button class="btn ghost small" type="button" data-act="clear"${engine.ready ? "" : " disabled"}>Clear cookies and site data</button><button class="btn ghost small" type="button" data-act="lock">Lock on this device</button></div></div>
       <div class="sec"><h4>Owner</h4>${isAdmin ? `<p>This device is signed in as the owner.</p><button class="btn small" type="button" data-act="admin">${icon("shield")}Open Admin</button>` : `<p>Run this Orbit? Sign in with the owner password to see who’s online.</p><button class="btn ghost small" type="button" data-act="owner">${icon("shield")}Owner sign-in</button>`}</div>
     </div>`;
@@ -2233,6 +2289,7 @@ function mountSettings(body) {
     if (act === "lock") confirmLock();
     if (act === "owner") ownerSignIn();
     if (act === "admin") openApp("admin");
+    if (act === "own") openOwnPage();
   });
   update();
   return update;
@@ -2986,9 +3043,9 @@ async function boot() {
   if (!clockOn) tickClock();
   const params = new URLSearchParams(location.search);
   const hash = new URLSearchParams(location.hash.slice(1));
-  pendingGoto = pendingGoto || params.get("goto") || "";
+  pendingGoto = pendingGoto || params.get("goto") || hash.get("goto") || "";
   const handoff = hash.get("t") || "";
-  if (params.get("goto") || handoff) { try { window.history.replaceState(null, "", location.pathname); } catch {} }
+  if (params.get("goto") || hash.get("goto") || handoff) { try { window.history.replaceState(null, "", location.pathname); } catch {} }
   token = store.get("token", "");
   if (handoff && handoff !== token && (await checkToken(handoff)).state === "ok") { token = handoff; store.set("token", token); }
   if (!token) return showLock();
